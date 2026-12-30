@@ -1,0 +1,1342 @@
+<!DOCTYPE html>
+<html lang="es" data-tema="oscuro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Arquitectura de Demos MindX</title>
+<style>
+:root{
+  --fondo:#0d131c; --punto:#223044; --sup:#141c28; --sup2:#1b2534; --borde:#2a384b; --borde2:#3d4f67;
+  --texto:#e9eef5; --texto2:#a9b6c7; --acento:#62a8ff; --linea:#7187a3; --asinc:#a78bfa; --error:#ff8a5c;
+  --local:#4cc9a0; --nube:#62a8ff; --hibrido:#e0b34c; --sombra:rgba(0,0,0,.35);
+  color-scheme:dark;scrollbar-width:thin;
+  --sans:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  --mono:"Cascadia Code","Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;
+}
+[data-tema=claro]{
+  color-scheme:light;
+  --fondo:#f7f9fc; --punto:#d3dbe6; --sup:#ffffff; --sup2:#eef2f7; --borde:#d3dbe6; --borde2:#a5b3c5;
+  --texto:#172130; --texto2:#51607a; --acento:#1463c8; --linea:#64758e; --asinc:#7147d6; --error:#c9430f;
+  --local:#0c7a57; --nube:#1463c8; --hibrido:#8a6100; --sombra:rgba(30,50,80,.12);
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--fondo);color:var(--texto);font:14px/1.45 var(--sans);display:flex;flex-direction:column;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button,select{background:var(--sup2);border:1px solid var(--borde);border-radius:6px;padding:5px 10px;cursor:pointer;white-space:nowrap}
+button:hover,select:hover{border-color:var(--borde2)}
+:focus-visible{outline:2px solid var(--acento);outline-offset:2px}
+[hidden]{display:none!important}
+
+header{display:flex;gap:16px 32px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px 18px;background:var(--sup);border-bottom:1px solid var(--borde)}
+header h1{font-size:18px;font-weight:650;margin:0;line-height:1.25}
+header>div{flex:1 1 320px}
+header p{margin:2px 0 0;color:var(--texto2);font-size:13px;max-width:90ch;text-wrap:balance}
+#kpis{display:flex;gap:22px;flex-wrap:wrap;margin:0}
+#kpis div{display:flex;flex-direction:column-reverse}
+#kpis dt{font-size:12px;color:var(--texto2)}
+#kpis dd{margin:0;font-size:20px;font-weight:650;font-variant-numeric:tabular-nums;line-height:1.2}
+#kpis .prop{width:150px}
+.barra-prop{display:flex;gap:2px;height:7px;margin:10px 0 7px}
+.barra-prop i{border-radius:2px}
+
+#herramientas{display:flex;gap:8px 14px;align-items:center;flex-wrap:wrap;padding:8px 18px;background:var(--sup);border-bottom:1px solid var(--borde)}
+.grupo{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.segmento{gap:0}
+.segmento button{border-radius:0;margin-left:-1px}
+.segmento button:first-child{border-radius:6px 0 0 6px;margin-left:0}
+.segmento button:last-child{border-radius:0 6px 6px 0}
+.segmento button[aria-pressed=true]{background:var(--acento);color:var(--fondo);border-color:var(--acento);font-weight:600}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;font-size:12.5px}
+.chip i{width:8px;height:8px;border-radius:2px;background:var(--c)}
+.chip[aria-pressed=false]{color:var(--texto2);background:transparent;border-style:dashed}
+.chip[aria-pressed=false] i{opacity:.3}
+#buscar{background:var(--sup2);border:1px solid var(--borde);border-radius:6px;padding:5px 10px;width:210px}
+.derecha{margin-left:auto}
+
+main{flex:1;min-height:180px;position:relative;overflow:hidden}
+#lienzo{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none;user-select:none;display:block}
+#lienzo.arrastrando{cursor:grabbing}
+
+#panel{position:absolute;top:0;right:0;bottom:0;width:min(400px,100%);background:var(--sup);border-left:1px solid var(--borde);box-shadow:-8px 0 24px var(--sombra);overflow:auto;padding:16px 18px 28px}
+#panel .cab{display:flex;gap:12px;align-items:center;margin-bottom:12px}
+#panel .cab>div{flex:1;min-width:0}
+#panel h2{font-size:17px;margin:0;line-height:1.25}
+#panel .cab p{margin:2px 0 0;color:var(--texto2);font-size:12.5px}
+#panel h3{font-size:13px;margin:16px 0 4px;color:var(--texto2);font-weight:600}
+#panel p,#panel ul{margin:0}
+#panel ul{padding-left:18px}
+#panel li{margin:3px 0}
+#panel code{font:12.5px/1.5 var(--mono);overflow-wrap:anywhere}
+#panel pre{margin:4px 0;padding:8px 10px;background:var(--sup2);border:1px solid var(--borde);border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere;font:12.5px/1.5 var(--mono)}
+.dep{display:flex;width:100%;gap:8px;align-items:center;text-align:left;margin:4px 0;white-space:normal}
+.dep span{flex:1}
+.dep small{color:var(--texto2)}
+.logo{display:inline-grid;place-items:center;border-radius:7px;flex:none;border:1px solid var(--borde)}
+.logo img{display:block;object-fit:contain}
+
+#pasos{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;align-items:center;padding:10px 18px;background:var(--sup);border-top:1px solid var(--borde)}
+#paso-texto{min-height:44px;max-width:120ch}
+#paso-texto b{display:block}
+#paso-texto span{color:var(--texto2);font-size:13px}
+#avance{grid-column:1/-1;display:flex;gap:3px}
+#avance button{flex:1;padding:0;height:8px;border:0;border-radius:2px;background:var(--borde)}
+#avance button.hecho{background:var(--acento)}
+#avance button.err.hecho{background:var(--error)}
+
+footer{display:flex;gap:10px 14px;align-items:center;padding:8px 18px;background:var(--sup);border-top:1px solid var(--borde);overflow-x:auto}
+#lineas{display:grid;gap:1px;flex:none;font-size:12px;color:var(--texto2);padding-right:14px;border-right:1px solid var(--borde)}
+#lineas span{display:flex;gap:7px;align-items:center}
+.plat{display:flex;gap:8px;align-items:center;text-align:left;background:transparent;border-color:transparent;flex:none;padding:3px 8px}
+.plat b{display:block;font-size:13px;line-height:1.25}
+.plat small{color:var(--texto2);font-size:12px}
+.fb{font:11px var(--mono);color:var(--hibrido);border:1px solid;border-radius:4px;padding:0 4px;margin-left:5px;font-weight:400}
+
+@media (max-width:760px){
+  body{overflow:auto;height:auto;min-height:100%}
+  main{flex:none;height:62vh}
+  #pasos{grid-template-columns:1fr}
+  .derecha{margin-left:0}
+}
+@media print{
+  @page{size:A3 landscape;margin:8mm}
+  body{overflow:visible;height:auto;display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #herramientas,#pasos,#panel{display:none!important}
+  main{height:200mm;overflow:hidden}
+  footer{flex-wrap:wrap;overflow:visible}
+}
+</style>
+<style id="css-diagrama">
+.fondo-lienzo{fill:var(--fondo)}
+.punto{fill:var(--punto)}
+.carril rect{fill:var(--sup);fill-opacity:.5;stroke:var(--borde)}
+.carril .tapa{fill:var(--c);fill-opacity:1;stroke:none}
+.carril text{fill:var(--texto);font:600 14px var(--sans)}
+.nodo{cursor:pointer;outline:none}
+.nodo .caja{fill:var(--sup);stroke:var(--borde2);stroke-width:1}
+.nodo:hover .caja,.nodo:focus-visible .caja{stroke:var(--acento);stroke-width:2}
+.nodo .franja{fill:var(--c)}
+.nodo .nombre{fill:var(--texto);font:600 15px var(--sans)}
+.nodo .sub{fill:var(--texto2);font:11.5px var(--mono)}
+.nodo .rol{fill:var(--texto2);font:12px var(--sans)}
+.nodo .ent rect{fill:var(--e);fill-opacity:.14;stroke:var(--e);stroke-opacity:.6}
+.nodo .ent text{fill:var(--e);font:600 10.5px var(--sans)}
+.nodo.activo .caja,.nodo.elegido .caja{stroke:var(--acento);stroke-width:2.5}
+.con .traza{fill:none;stroke:var(--k);stroke-width:1.7}
+.con .halo{fill:none;stroke:var(--fondo);stroke-width:6;stroke-opacity:.85}
+.con.asincrono .traza{stroke-dasharray:6 5}
+.con.activo .traza{stroke-width:3}
+.con .pulso{fill:var(--k)}
+.pildora rect{fill:var(--sup2);stroke:var(--k)}
+.pildora text{fill:var(--texto);font:600 11px var(--sans);text-anchor:middle}
+.principal{--k:var(--linea)} .asincrono{--k:var(--asinc)} .error{--k:var(--error)}
+.con.principal.activo,.pildora.principal.activo{--k:var(--acento)}
+.punta-principal{fill:var(--linea)} .punta-asincrono{fill:var(--asinc)} .punta-error{fill:var(--error)} .punta-activa{fill:var(--acento)}
+.nodo,.con,.pildora{transition:opacity .2s}
+.tenue{opacity:.14}
+.oculto{display:none}
+@media (prefers-reduced-motion:reduce){.pulso{display:none}.nodo,.con,.pildora{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1 id="titulo"></h1><p id="descripcion"></p></div>
+  <dl id="kpis"></dl>
+</header>
+<div id="herramientas">
+  <div class="grupo segmento" id="rutas" role="group" aria-label="Rutas">
+    <button data-ruta="principal">Flujo principal</button><button data-ruta="error">Rutas de error y respaldo</button><button data-ruta="todo">Ver todo</button>
+  </div>
+  <div class="grupo" id="f-entorno" role="group" aria-label="Filtrar por entorno"></div>
+  <div class="grupo" id="f-capas" role="group" aria-label="Filtrar por capa"></div>
+  <input id="buscar" type="search" placeholder="Buscar nodo o archivo" aria-label="Buscar nodo o archivo">
+  <div class="grupo derecha">
+    <button id="menos" aria-label="Alejar">−</button><button id="mas" aria-label="Acercar">+</button>
+    <button id="ajustar">Ajustar a pantalla</button>
+    <button id="tema"></button>
+    <button id="svg">Descargar SVG</button>
+    <button id="imprimir">Imprimir</button>
+  </div>
+</div>
+<main>
+  <svg id="lienzo" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="Diagrama de arquitectura"></svg>
+  <aside id="panel" hidden aria-label="Detalle del nodo"></aside>
+</main>
+<section id="pasos" aria-label="Recorrido paso a paso">
+  <div class="grupo">
+    <button id="reiniciar">Reiniciar</button><button id="anterior">Anterior</button>
+    <button id="play">Play</button><button id="siguiente">Siguiente</button>
+    <select id="velocidad" aria-label="Velocidad"><option value="1">1x</option><option value="1.5">1.5x</option><option value="2">2x</option></select>
+  </div>
+  <div id="paso-texto" aria-live="polite"></div>
+  <div id="avance"></div>
+</section>
+<footer><div id="lineas"></div><div class="grupo" id="plataformas" style="flex-wrap:nowrap"></div></footer>
+
+<script>
+/* ===== DATOS: para actualizar el diagrama basta con editar ARQUITECTURA y LOGOS ===== */
+/*ARQUITECTURA:INICIO*/
+const ARQUITECTURA = {
+  "proyecto": {
+    "nombre": "Demos MindX",
+    "descripcion": "Con el nombre y la web de un cliente, prepara una demo pública con su imagen y un chat de PQRS a su medida.",
+    "actualizado": "2026-12-28"
+  },
+  "capas": [
+    {
+      "id": "entrada",
+      "nombre": "Entrada",
+      "descripcion": "Quién pide la demo y quién la prepara"
+    },
+    {
+      "id": "auto",
+      "nombre": "Automatización",
+      "descripcion": "Scripts de Node.js en la carpeta herramientas"
+    },
+    {
+      "id": "ext",
+      "nombre": "Plataformas externas",
+      "descripcion": "MindX y la web del cliente"
+    },
+    {
+      "id": "datos",
+      "nombre": "Repositorio",
+      "descripcion": "Archivos de la página"
+    },
+    {
+      "id": "salida",
+      "nombre": "Salida pública",
+      "descripcion": "La demo que ve el cliente"
+    }
+  ],
+  "nodos": [
+    {
+      "id": "usuario",
+      "capa": "entrada",
+      "logo": "usuario",
+      "nombre": "Usuario",
+      "subtitulo": "Cliente + URL",
+      "entorno": "LOCAL",
+      "rol": "Pide la demo",
+      "detalle": {
+        "archivo": "CLAUDE.md",
+        "proposito": "Da el nombre del cliente y la URL. Solo vuelve a intervenir si MindX pide login o si la web bloquea la captura.",
+        "salidas": [
+          "Nombre del cliente y URL"
+        ],
+        "validaciones": [
+          "Sin URL no se empieza"
+        ]
+      }
+    },
+    {
+      "id": "claude",
+      "capa": "entrada",
+      "logo": "claude",
+      "nombre": "Claude Code",
+      "subtitulo": "CLAUDE.md",
+      "entorno": "HÍBRIDO",
+      "rol": "Coordina todo",
+      "detalle": {
+        "archivo": "CLAUDE.md y herramientas/clientes/\u003ccliente>.json",
+        "proposito": "Limpia los restos de otras demos, llena la ficha del cliente (URL, colores y logos) y ejecuta los scripts en orden. Todos leen esa ficha.",
+        "entradas": [
+          "Cliente y URL",
+          "Colores detectados por captura.js"
+        ],
+        "salidas": [
+          "Ficha del cliente en JSON"
+        ],
+        "protocolo": "CLI (PowerShell)",
+        "validaciones": [
+          "Revisa la captura y los logos antes de publicar"
+        ],
+        "fallos": [
+          "Si MindX cambió su interfaz, se sigue el proceso manual de CLAUDE.md"
+        ]
+      }
+    },
+    {
+      "id": "flujo",
+      "capa": "auto",
+      "logo": "nodejs",
+      "nombre": "Editor del flujo",
+      "subtitulo": "flujo.js",
+      "entorno": "LOCAL",
+      "rol": "Adapta las respuestas",
+      "detalle": {
+        "archivo": "herramientas/flujo.js",
+        "proposito": "Crea una versión nueva del flujo, cambia la imagen de bienvenida y el contexto del asistente, y la publica.",
+        "entradas": [
+          "cliente y logoChat de la ficha"
+        ],
+        "salidas": [
+          "Nueva versión publicada en MindX"
+        ],
+        "comandos": [
+          "node flujo.js clientes\\\u003ccliente>.json --publicar"
+        ],
+        "protocolo": "Playwright con Chrome headless",
+        "autenticacion": "Sesión de MindX guardada en el perfil de Chrome",
+        "validaciones": [
+          "ID del flujo esperado",
+          "MindX indica «Sin errores»",
+          "El envío conserva el asistente, el logo y el contexto"
+        ],
+        "fallos": [
+          "Si el editor abre vacío, hace hasta 3 intentos",
+          "Puede quedar un borrador sin publicar"
+        ]
+      }
+    },
+    {
+      "id": "widget",
+      "capa": "auto",
+      "logo": "nodejs",
+      "nombre": "Editor del widget",
+      "subtitulo": "widget.js",
+      "entorno": "LOCAL",
+      "rol": "Aplica la marca",
+      "detalle": {
+        "archivo": "herramientas/widget.js",
+        "proposito": "Pone los colores y logos del cliente en el chat y guarda directamente, sin vista previa.",
+        "entradas": [
+          "Colores de la ficha",
+          "logo_cabecera.png y logo_icono.png"
+        ],
+        "salidas": [
+          "Cambios guardados en MindX"
+        ],
+        "comandos": [
+          "node widget.js clientes\\\u003ccliente>.json"
+        ],
+        "protocolo": "Playwright con Chrome headless",
+        "autenticacion": "Sesión de MindX guardada en el perfil de Chrome",
+        "validaciones": [
+          "Colores en formato #RRGGBB",
+          "Al menos 4 grupos «Se lee bien»"
+        ],
+        "fallos": [
+          "Si falla una validación, se detiene sin guardar",
+          "No puede ejecutarse a la vez que flujo.js: comparten el perfil"
+        ]
+      }
+    },
+    {
+      "id": "captura",
+      "capa": "auto",
+      "logo": "nodejs",
+      "nombre": "Captura y logos",
+      "subtitulo": "captura.js y logos.js",
+      "entorno": "LOCAL",
+      "rol": "Prepara las imágenes",
+      "detalle": {
+        "archivo": "herramientas/captura.js y herramientas/logos.js",
+        "proposito": "captura.js acepta las cookies, fotografía la web completa y detecta sus colores. logos.js crea los dos logos del chat.",
+        "entradas": [
+          "url y logos de la ficha"
+        ],
+        "salidas": [
+          "captura.png",
+          "logo_cabecera.png",
+          "logo_icono.png",
+          "Colores de la web en JSON"
+        ],
+        "comandos": [
+          "node captura.js clientes\\\u003ccliente>.json",
+          "node logos.js clientes\\\u003ccliente>.json"
+        ],
+        "protocolo": "Playwright con Chrome headless",
+        "autenticacion": "Ninguna: navegador sin sesión",
+        "validaciones": [
+          "La web responde sin bloqueo",
+          "Cada logo pesa 1,5 MB o menos"
+        ],
+        "fallos": [
+          "Si la web bloquea el navegador, se detiene y pide la captura manual"
+        ]
+      }
+    },
+    {
+      "id": "subir",
+      "capa": "auto",
+      "logo": "nodejs",
+      "nombre": "Publicador",
+      "subtitulo": "subir.js",
+      "entorno": "LOCAL",
+      "rol": "Sube la captura",
+      "detalle": {
+        "archivo": "herramientas/subir.js",
+        "proposito": "Copia la captura al repositorio local como Demo_Pagina.png y sube solo esa imagen a GitHub.",
+        "entradas": [
+          "captura.png, o la imagen que dejó el usuario"
+        ],
+        "salidas": [
+          "Commit «Actualiza demo \u003cCLIENTE>»"
+        ],
+        "comandos": [
+          "node subir.js clientes\\\u003ccliente>.json --subir",
+          "node subir.js clientes\\\u003ccliente>.json --subir --manual"
+        ],
+        "protocolo": "Git, con el ejecutable de GitHub Desktop",
+        "autenticacion": "Cuenta de GitHub ya guardada en el equipo",
+        "validaciones": [
+          "Sin commits locales pendientes",
+          "El commit contiene solo Demo_Pagina.png",
+          "La imagen de GitHub coincide con la local"
+        ],
+        "fallos": [
+          "Se detiene si falla una validación o falta captura.png"
+        ]
+      }
+    },
+    {
+      "id": "mflujo",
+      "capa": "ext",
+      "logo": "mindx",
+      "nombre": "Flujo PQRS",
+      "subtitulo": "1. PQRS - ChatWeb",
+      "entorno": "NUBE",
+      "rol": "Responde el chat",
+      "detalle": {
+        "archivo": "herramientas/comun.js (configuración)",
+        "proposito": "Define lo que contesta el chat, con un asistente de IA que actúa como asesor del cliente.",
+        "entradas": [
+          "URL pública del logo",
+          "Contexto con el nombre del cliente"
+        ],
+        "salidas": [
+          "Respuestas del chat"
+        ],
+        "protocolo": "HTTPS (mindx.work)",
+        "autenticacion": "Sesión de MindX para editarlo"
+      }
+    },
+    {
+      "id": "mwidget",
+      "capa": "ext",
+      "logo": "mindx",
+      "nombre": "Widget PQRS",
+      "subtitulo": "Atención de PQRS",
+      "entorno": "NUBE",
+      "rol": "Chat de la demo",
+      "detalle": {
+        "archivo": "herramientas/comun.js (configuración)",
+        "proposito": "Ventana de chat con los colores y logos del cliente, incrustada en la página.",
+        "entradas": [
+          "Colores",
+          "Logo, icono del chat, icono para abrir e icono para cerrar"
+        ],
+        "salidas": [
+          "Chat visible en la página"
+        ],
+        "protocolo": "HTTPS (mindx.work)",
+        "autenticacion": "Sesión de MindX para editarlo"
+      }
+    },
+    {
+      "id": "webcliente",
+      "capa": "ext",
+      "logo": "web",
+      "nombre": "Web del cliente",
+      "subtitulo": "url de la ficha",
+      "entorno": "NUBE",
+      "rol": "Origen visual",
+      "detalle": {
+        "archivo": "herramientas/clientes/\u003ccliente>.json (campo url)",
+        "proposito": "Página pública de la que salen la captura, los colores y, normalmente, los logos.",
+        "salidas": [
+          "Página, colores e imágenes"
+        ],
+        "protocolo": "HTTPS",
+        "autenticacion": "Ninguna",
+        "fallos": [
+          "Puede bloquear navegadores automáticos, por ejemplo con un 403"
+        ]
+      }
+    },
+    {
+      "id": "github",
+      "capa": "datos",
+      "logo": "github",
+      "nombre": "GitHub",
+      "subtitulo": "Demors1/Demo_General",
+      "entorno": "NUBE",
+      "rol": "Guarda la página",
+      "detalle": {
+        "archivo": "Github/Demo_General (copia local)",
+        "proposito": "Repositorio con Demo_Pagina.png y con index.html, que solo edita el usuario.",
+        "entradas": [
+          "Push a la rama main"
+        ],
+        "salidas": [
+          "Archivos para GitHub Pages"
+        ],
+        "protocolo": "Git",
+        "autenticacion": "Cuenta de GitHub ya guardada en el equipo"
+      }
+    },
+    {
+      "id": "pages",
+      "capa": "salida",
+      "logo": "githubpages",
+      "nombre": "Página de la demo",
+      "subtitulo": "index.html",
+      "entorno": "NUBE",
+      "rol": "Muestra la demo",
+      "detalle": {
+        "archivo": "index.html (solo en GitHub)",
+        "proposito": "Página pública que muestra la captura de la web del cliente con el chat encima.",
+        "entradas": [
+          "Demo_Pagina.png",
+          "Widget de MindX"
+        ],
+        "salidas": [
+          "https://demors1.github.io/Demo_General/"
+        ],
+        "protocolo": "HTTPS",
+        "autenticacion": "Ninguna: es pública",
+        "fallos": [
+          "Puede mostrar la imagen anterior hasta 10 minutos: recargar con Ctrl + F5"
+        ]
+      }
+    }
+  ],
+  "conexiones": [
+    {
+      "id": "c1",
+      "de": "usuario",
+      "a": "claude",
+      "etiqueta": "Cliente + URL",
+      "tipo": "principal",
+      "descripcion": "El usuario pide la demo."
+    },
+    {
+      "id": "c4",
+      "de": "claude",
+      "a": "captura",
+      "etiqueta": "CLI",
+      "tipo": "principal",
+      "descripcion": "Ejecuta captura.js, que devuelve los colores de la web, y después logos.js."
+    },
+    {
+      "id": "c6",
+      "de": "claude",
+      "a": "flujo",
+      "etiqueta": "CLI",
+      "tipo": "principal",
+      "descripcion": "Ejecuta flujo.js con --publicar."
+    },
+    {
+      "id": "c7",
+      "de": "claude",
+      "a": "widget",
+      "etiqueta": "CLI",
+      "tipo": "principal",
+      "descripcion": "Ejecuta widget.js."
+    },
+    {
+      "id": "c8",
+      "de": "claude",
+      "a": "subir",
+      "etiqueta": "CLI",
+      "tipo": "principal",
+      "descripcion": "Ejecuta subir.js con --subir."
+    },
+    {
+      "id": "c15",
+      "de": "webcliente",
+      "a": "captura",
+      "etiqueta": "HTTPS",
+      "tipo": "principal",
+      "descripcion": "Entrega la página y sus colores e imágenes."
+    },
+    {
+      "id": "c20",
+      "de": "flujo",
+      "a": "mflujo",
+      "etiqueta": "Playwright",
+      "tipo": "principal",
+      "descripcion": "Edita y publica el flujo desde la interfaz web de MindX."
+    },
+    {
+      "id": "c21",
+      "de": "captura",
+      "a": "widget",
+      "etiqueta": "Logos PNG",
+      "tipo": "principal",
+      "descripcion": "Logo de cabecera e icono redondo, guardados en salida/\u003ccliente>."
+    },
+    {
+      "id": "c23",
+      "de": "widget",
+      "a": "mwidget",
+      "etiqueta": "Playwright",
+      "tipo": "principal",
+      "descripcion": "Guarda colores y logos desde la interfaz web de MindX."
+    },
+    {
+      "id": "c25",
+      "de": "captura",
+      "a": "subir",
+      "etiqueta": "captura.png",
+      "tipo": "principal",
+      "descripcion": "Imagen que se publicará, guardada en salida/\u003ccliente>."
+    },
+    {
+      "id": "c28",
+      "de": "subir",
+      "a": "github",
+      "etiqueta": "Git Push",
+      "tipo": "principal",
+      "descripcion": "Sube solo Demo_Pagina.png a la rama main."
+    },
+    {
+      "id": "c29",
+      "de": "github",
+      "a": "pages",
+      "etiqueta": "Publicación",
+      "tipo": "asincrono",
+      "descripcion": "GitHub Pages sirve los archivos del repositorio."
+    },
+    {
+      "id": "c30",
+      "de": "mwidget",
+      "a": "pages",
+      "etiqueta": "Incrustado",
+      "tipo": "asincrono",
+      "descripcion": "La página carga el chat por su widgetId."
+    },
+    {
+      "id": "c31",
+      "de": "mflujo",
+      "a": "mwidget",
+      "etiqueta": "Respuestas",
+      "tipo": "asincrono",
+      "descripcion": "El flujo define lo que responde el chat."
+    },
+    {
+      "id": "c33",
+      "de": "usuario",
+      "a": "flujo",
+      "etiqueta": "Login",
+      "tipo": "error",
+      "descripcion": "El usuario inicia sesión en la ventana que abre sesion.js. La sesión sirve para flujo.js y widget.js."
+    },
+    {
+      "id": "c35",
+      "de": "usuario",
+      "a": "subir",
+      "etiqueta": "PNG manual",
+      "tipo": "error",
+      "descripcion": "El usuario aporta la captura cuando la web bloquea el navegador."
+    }
+  ],
+  "pasos": [
+    {
+      "titulo": "Pedir la demo",
+      "descripcion": "El usuario da el nombre del cliente y la URL de su web.",
+      "nodos": [
+        "usuario",
+        "claude"
+      ],
+      "conexiones": [
+        "c1"
+      ],
+      "automatico": false
+    },
+    {
+      "titulo": "Preparar",
+      "descripcion": "Claude Code envía a la Papelera los restos de otros clientes y crea la ficha del nuevo.",
+      "nodos": [
+        "claude"
+      ],
+      "conexiones": [],
+      "automatico": true
+    },
+    {
+      "titulo": "Capturar la web",
+      "descripcion": "captura.js acepta las cookies y guarda captura.png. Con los colores que detecta se completa la ficha.",
+      "nodos": [
+        "claude",
+        "captura",
+        "webcliente"
+      ],
+      "conexiones": [
+        "c4",
+        "c15"
+      ],
+      "automatico": true
+    },
+    {
+      "titulo": "Crear los logos",
+      "descripcion": "logos.js genera el logo de la cabecera y el icono redondo del chat.",
+      "nodos": [
+        "claude",
+        "captura"
+      ],
+      "conexiones": [
+        "c4"
+      ],
+      "automatico": true
+    },
+    {
+      "titulo": "Publicar el flujo",
+      "descripcion": "flujo.js pone el logo y el nombre del cliente en el flujo de MindX y publica la versión nueva.",
+      "nodos": [
+        "claude",
+        "flujo",
+        "mflujo"
+      ],
+      "conexiones": [
+        "c6",
+        "c20"
+      ],
+      "automatico": true
+    },
+    {
+      "titulo": "Vestir el chat",
+      "descripcion": "widget.js aplica los colores y logos del cliente, y guarda los cambios en MindX.",
+      "nodos": [
+        "claude",
+        "captura",
+        "widget",
+        "mwidget"
+      ],
+      "conexiones": [
+        "c7",
+        "c21",
+        "c23"
+      ],
+      "automatico": true
+    },
+    {
+      "titulo": "Subir la captura",
+      "descripcion": "subir.js envía la captura a GitHub como Demo_Pagina.png y comprueba que llegó igual.",
+      "nodos": [
+        "claude",
+        "captura",
+        "subir",
+        "github"
+      ],
+      "conexiones": [
+        "c8",
+        "c25",
+        "c28"
+      ],
+      "automatico": true
+    },
+    {
+      "titulo": "Mostrar la demo",
+      "descripcion": "La página pública muestra la captura con el chat, que responde según el flujo publicado.",
+      "nodos": [
+        "github",
+        "pages",
+        "mwidget",
+        "mflujo"
+      ],
+      "conexiones": [
+        "c29",
+        "c30",
+        "c31"
+      ],
+      "automatico": true
+    }
+  ],
+  "rutasError": [
+    {
+      "titulo": "La web bloquea la captura",
+      "descripcion": "El proceso se detiene antes de tocar MindX.",
+      "disparador": "La web responde con error 400 o superior, o muestra una página de bloqueo.",
+      "recuperacion": "El usuario deja Demo_Pagina.png en el repositorio local y se sube con --subir --manual.",
+      "nodos": [
+        "webcliente",
+        "captura",
+        "usuario",
+        "subir"
+      ],
+      "conexiones": [
+        "c15",
+        "c35"
+      ]
+    },
+    {
+      "titulo": "MindX pide iniciar sesión",
+      "descripcion": "flujo.js o widget.js terminan sin cambiar nada.",
+      "disparador": "No aparece el selector de empresa de MindX.",
+      "recuperacion": "Ejecutar node sesion.js, iniciar sesión en la ventana (hasta 10 minutos) y repetir el script.",
+      "nodos": [
+        "usuario",
+        "flujo",
+        "widget"
+      ],
+      "conexiones": [
+        "c33"
+      ]
+    },
+    {
+      "titulo": "El flujo no se publica",
+      "descripcion": "flujo.js se detiene para no publicar algo incompleto.",
+      "disparador": "El editor abre vacío 3 veces, MindX marca errores o falta el asistente, el logo o el contexto.",
+      "recuperacion": "Revisar el flujo en MindX y repetir. Puede quedar un borrador sin publicar.",
+      "nodos": [
+        "flujo",
+        "mflujo"
+      ],
+      "conexiones": [
+        "c20"
+      ]
+    },
+    {
+      "titulo": "Colores poco legibles",
+      "descripcion": "widget.js se detiene antes de guardar.",
+      "disparador": "Menos de 4 grupos marcados como «Se lee bien».",
+      "recuperacion": "Ajustar los colores de la ficha y repetir widget.js.",
+      "nodos": [
+        "widget",
+        "mwidget"
+      ],
+      "conexiones": [
+        "c23"
+      ]
+    },
+    {
+      "titulo": "Repositorio con pendientes",
+      "descripcion": "subir.js se detiene para no mezclar trabajo.",
+      "disparador": "Hay commits locales sin subir o archivos inesperados.",
+      "recuperacion": "Revisar el repositorio local y repetir subir.js.",
+      "nodos": [
+        "subir",
+        "github"
+      ],
+      "conexiones": [
+        "c28"
+      ]
+    }
+  ],
+  "integraciones": [
+    {
+      "logo": "claude",
+      "nombre": "Claude Code",
+      "rol": "Coordina el proceso",
+      "protocolo": "CLI",
+      "nodo": "claude"
+    },
+    {
+      "logo": "powershell",
+      "nombre": "PowerShell",
+      "rol": "Lanza scripts y limpieza",
+      "protocolo": "CLI",
+      "nodo": "claude"
+    },
+    {
+      "logo": "nodejs",
+      "nombre": "Node.js",
+      "rol": "Ejecuta los scripts",
+      "protocolo": "CLI",
+      "nodo": "captura"
+    },
+    {
+      "logo": "playwright",
+      "nombre": "Playwright",
+      "rol": "Controla el navegador",
+      "protocolo": "playwright-core",
+      "nodo": "flujo"
+    },
+    {
+      "logo": "chrome",
+      "nombre": "Google Chrome",
+      "rol": "Navegador de las tareas",
+      "protocolo": "Headless",
+      "nodo": "captura"
+    },
+    {
+      "logo": "mindx",
+      "nombre": "MindX",
+      "rol": "Flujo y chat de PQRS",
+      "protocolo": "HTTPS",
+      "nodo": "mflujo"
+    },
+    {
+      "logo": "git",
+      "nombre": "Git",
+      "rol": "Sube la captura",
+      "protocolo": "Git (GitHub Desktop)",
+      "nodo": "subir"
+    },
+    {
+      "logo": "github",
+      "nombre": "GitHub",
+      "rol": "Aloja el repositorio",
+      "protocolo": "Git Push",
+      "nodo": "github"
+    },
+    {
+      "logo": "githubpages",
+      "nombre": "GitHub Pages",
+      "rol": "Publica la página",
+      "protocolo": "HTTPS",
+      "nodo": "pages"
+    }
+  ]
+};
+/*ARQUITECTURA:FIN*/
+/*LOGOS:INICIO*/
+const LOGOS = {
+  "usuario": {"nombre":"Usuario","color":"#51607a","fondo":"#ffffff","origen":"generico","fuente":"ícono genérico","src":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNTE2MDdhIiBzdHJva2Utd2lkdGg9IjEuOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PScxMicgY3k9JzgnIHI9JzQnLz48cGF0aCBkPSdNNCAyMC41Yy44LTQgNC02IDgtNnM3LjIwMCAyIDggNicvPjwvc3ZnPg=="},
+  "web": {"nombre":"Sitio web","color":"#51607a","fondo":"#ffffff","origen":"generico","fuente":"ícono genérico","src":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNTE2MDdhIiBzdHJva2Utd2lkdGg9IjEuOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PScxMicgY3k9JzEyJyByPSc5Jy8+PHBhdGggZD0nTTMgMTJoMThNMTIgM2M1IDUuNTAwIDUgMTIuNTAwIDAgMThNMTIgM2MtNSA1LjUwMC01IDEyLjUwMCAwIDE4Jy8+PC9zdmc+"},
+  "claude": {"nombre":"Claude","color":"#D97757","fondo":"#ffffff","origen":"oficial","fuente":"simple-icons","src":"data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjRDk3NzU3IiByb2xlPSJpbWciIHZpZXdCb3g9IjAgMCAyNCAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48dGl0bGU+Q2xhdWRlPC90aXRsZT48cGF0aCBkPSJtNC43MTQ0IDE1Ljk1NTUgNC43MTc0LTIuNjQ3MS4wNzktLjIzMDctLjA3OS0uMTI3NWgtLjIzMDdsLS43ODkzLS4wNDg2LTIuNjk1Ni0uMDcyOS0yLjMzNzUtLjA5NzEtMi4yNjQ2LS4xMjE0LS41NzA3LS4xMjE1LS41MzQzLS43MDQyLjA1NDYtLjM1MjIuNDc5Ny0uMzIxOC42ODYuMDYwOCAxLjUxNzkuMTAzMiAyLjI3NjcuMTU3OCAxLjY1MTQuMDk3MiAyLjQ0NjguMjU1aC4zODg2bC4wNTQ2LS4xNTc5LS4xMzM2LS4wOTcxLS4xMDMyLS4wOTcyTDYuOTczIDkuODM1NmwtMi41NS0xLjY4NzktMS4zMzU2LS45NzE0LS43MjI1LS40OTE4LS4zNjQzLS40NjE0LS4xNTc4LTEuMDA3OC42NTU3LS43MjI1Ljg4MDMuMDYwNy4yMjQ2LjA2MDcuODkyNS42ODYgMS45MDY0IDEuNDc1NCAyLjQ4OTMgMS44MzM2LjM2NDMuMzAzNS4xNDU3LS4xMDMyLjAxODItLjA3MjgtLjE2NC0uMjczMy0xLjM1MzktMi40NDY3LTEuNDQ1LTIuNDg5My0uNjQzNS0xLjAzMi0uMTctLjYxOTRjLS4wNjA3LS4yNTUtLjEwMzItLjQ2NzQtLjEwMzItLjcyODVMNi4yODcuMTMzNSA2LjY5OTcgMGwuOTk1Ny4xMzM2LjQxOS4zNjQyLjYxOTIgMS40MTQ3IDEuMDAxOCAyLjIyODIgMS41NTQzIDMuMDI5Ni40NTUzLjg5ODUuMjQyOS44MzE4LjA5MS4yNTVoLjE1Nzl2LS4xNDU3bC4xMjc1LTEuNzA2LjIzNjgtMi4wOTQ3LjIzMDctMi42OTU3LjA3ODktLjc1ODkuMzc2NC0uOTEwNy43NDY4LS40OTE4LjU4MjguMjc5My40Nzk3LjY4Ni0uMDY2OC40NDMzLS4yODUzIDEuODUxNy0uNTU4NiAyLjkwMjEtLjM2NDMgMS45NDI5aC4yMTI1bC4yNDI5LS4yNDI5Ljk4MzUtMS4zMDUzIDEuNjUxNC0yLjA2NDMuNzI4Ni0uODE5Ni44NS0uOTA0Ni41NDY0LS40MzExaDEuMDMyMWwuNzU5IDEuMTI5My0uMzQgMS4xNjU3LTEuMDYyNSAxLjM0NzgtLjg4MDQgMS4xNDE0LTEuMjYyOCAxLjctLjc4OTMgMS4zNi4wNzI5LjEwOTMuMTg4Mi0uMDE4MyAyLjg1MzUtLjYwNyAxLjU0MjEtLjI3OTQgMS44Mzk2LS4zMTU3LjgzMTguMzg4Ni4wOTEuMzk0Ni0uMzI3OC44MDc1LTEuOTY3LjQ4NTctMi4zMDcyLjQ2MTQtMy40MzY0LjgxMzYtLjA0MjUuMDMwNC4wNDg2LjA2MDcgMS41NDgyLjE0NTcuNjYxOC4wMzY0aDEuNjIxbDMuMDE3NS4yMjQ3Ljc4OTIuNTIyLjQ3MzYuNjM3Ni0uMDc5LjQ4NTctMS4yMTQyLjYxOTMtMS42MzkzLS4zODg2LTMuODI1LS45MTA3LTEuMzExMy0uMzI3OWgtLjE4MjJ2LjEwOTNsMS4wOTI5IDEuMDY4NiAyLjAwMzUgMS44MDkyIDIuNTA3NSAyLjMzMTQuMTI3NS41NzY4LS4zMjE4LjQ1NTQtLjM0LS4wNDg2LTIuMjAzOS0xLjY1NzUtLjg1LS43NDY4LTEuOTI0Ni0xLjYyMWgtLjEyNzV2LjE3bC40NDMyLjY0OTYgMi4zNDM2IDMuNTIxNC4xMjE0IDEuMDgwNy0uMTcuMzUyMS0uNjA3MS4yMTI1LS42Njc5LS4xMjE0LTEuMzcyMS0xLjkyNDZMMTQuMzggMTcuOTU5bC0xLjE0MTQtMS45NDI4LS4xMzk3LjA3OS0uNjc0IDcuMjU1Mi0uMzE1Ni4zNzAzLS43Mjg2LjI3OTMtLjYwNzEtLjQ2MTQtLjMyMTgtLjc0NjguMzIxOC0xLjQ3NTMuMzg4Ni0xLjkyNDYuMzE1Ny0xLjUzLjI4NTMtMS45MDA0LjE3LS42MzE0LS4wMTIxLS4wNDI1LS4xMzk3LjAxODItMS40MzI4IDEuOTY3Mi0yLjE3OTYgMi45NDQ2LTEuNzI0MyAxLjg0NTYtLjQxMjguMTY0LS43MTY0LS4zNzA0LjA2NjctLjY2MTguNDAwOC0uNTg4OSAyLjM4Ni0zLjAzNTcgMS40Mzg5LTEuODgyLjkyOS0xLjA4NjgtLjAwNjItLjE1NzloLS4wNTQ2bC02LjMzODUgNC4xMTY0LTEuMTI5My4xNDU3LS40ODU3LS40NTU0LjA2MDgtLjc0NjcuMjMwNy0uMjQyOSAxLjkwNjQtMS4zMTE0WiIvPjwvc3ZnPg=="},
+  "nodejs": {"nombre":"Node.js","color":"#5FA04E","fondo":"#ffffff","origen":"oficial","fuente":"simple-icons","src":"data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjNUZBMDRFIiByb2xlPSJpbWciIHZpZXdCb3g9IjAgMCAyNCAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48dGl0bGU+Tm9kZS5qczwvdGl0bGU+PHBhdGggZD0iTTExLjk5OCwyNGMtMC4zMjEsMC0wLjY0MS0wLjA4NC0wLjkyMi0wLjI0N2wtMi45MzYtMS43MzdjLTAuNDM4LTAuMjQ1LTAuMjI0LTAuMzMyLTAuMDgtMC4zODMgYzAuNTg1LTAuMjAzLDAuNzAzLTAuMjUsMS4zMjgtMC42MDRjMC4wNjUtMC4wMzcsMC4xNTEtMC4wMjMsMC4yMTgsMC4wMTdsMi4yNTYsMS4zMzljMC4wODIsMC4wNDUsMC4xOTcsMC4wNDUsMC4yNzIsMGw4Ljc5NS01LjA3NiBjMC4wODItMC4wNDcsMC4xMzQtMC4xNDEsMC4xMzQtMC4yMzhWNi45MjFjMC0wLjA5OS0wLjA1My0wLjE5Mi0wLjEzNy0wLjI0MmwtOC43OTEtNS4wNzJjLTAuMDgxLTAuMDQ3LTAuMTg5LTAuMDQ3LTAuMjcxLDAgTDMuMDc1LDYuNjhDMi45OSw2LjcyOSwyLjkzNiw2LjgyNSwyLjkzNiw2LjkyMXYxMC4xNWMwLDAuMDk3LDAuMDU0LDAuMTg5LDAuMTM5LDAuMjM1bDIuNDA5LDEuMzkyIGMxLjMwNywwLjY1NCwyLjEwOC0wLjExNiwyLjEwOC0wLjg5VjcuNzg3YzAtMC4xNDIsMC4xMTQtMC4yNTMsMC4yNTYtMC4yNTNoMS4xMTVjMC4xMzksMCwwLjI1NSwwLjExMiwwLjI1NSwwLjI1M3YxMC4wMjEgYzAsMS43NDUtMC45NSwyLjc0NS0yLjYwNCwyLjc0NWMtMC41MDgsMC0wLjkwOSwwLTIuMDI2LTAuNTUxTDIuMjgsMTguNjc1Yy0wLjU3LTAuMzI5LTAuOTIyLTAuOTQ1LTAuOTIyLTEuNjA0VjYuOTIxIGMwLTAuNjU5LDAuMzUzLTEuMjc1LDAuOTIyLTEuNjAzbDguNzk1LTUuMDgyYzAuNTU3LTAuMzE1LDEuMjk2LTAuMzE1LDEuODQ4LDBsOC43OTQsNS4wODJjMC41NywwLjMyOSwwLjkyNCwwLjk0NCwwLjkyNCwxLjYwMyB2MTAuMTVjMCwwLjY1OS0wLjM1NCwxLjI3My0wLjkyNCwxLjYwNGwtOC43OTQsNS4wNzhDMTIuNjQzLDIzLjkxNiwxMi4zMjQsMjQsMTEuOTk4LDI0eiBNMTkuMDk5LDEzLjk5MyBjMC0xLjktMS4yODQtMi40MDYtMy45ODctMi43NjNjLTIuNzMxLTAuMzYxLTMuMDA5LTAuNTQ4LTMuMDA5LTEuMTg3YzAtMC41MjgsMC4yMzUtMS4yMzMsMi4yNTgtMS4yMzMgYzEuODA3LDAsMi40NzMsMC4zODksMi43NDcsMS42MDdjMC4wMjQsMC4xMTUsMC4xMjksMC4xOTksMC4yNDcsMC4xOTloMS4xNDFjMC4wNzEsMCwwLjEzOC0wLjAzMSwwLjE4Ni0wLjA4MSBjMC4wNDgtMC4wNTQsMC4wNzQtMC4xMjMsMC4wNjctMC4xOTZjLTAuMTc3LTIuMDk4LTEuNTcxLTMuMDc2LTQuMzg4LTMuMDc2Yy0yLjUwOCwwLTQuMDA0LDEuMDU4LTQuMDA0LDIuODMzIGMwLDEuOTI1LDEuNDg4LDIuNDU3LDMuODk1LDIuNjk1YzIuODgsMC4yODIsMy4xMDMsMC43MDMsMy4xMDMsMS4yNjljMCwwLjk4My0wLjc4OSwxLjQwMi0yLjY0MiwxLjQwMiBjLTIuMzI3LDAtMi44MzktMC41ODQtMy4wMTEtMS43NDJjLTAuMDItMC4xMjQtMC4xMjYtMC4yMTUtMC4yNTMtMC4yMTVoLTEuMTM3Yy0wLjE0MSwwLTAuMjU0LDAuMTEyLTAuMjU0LDAuMjUzIGMwLDEuNDgyLDAuODA2LDMuMjQ4LDQuNjU1LDMuMjQ4QzE3LjUwMSwxNy4wMDcsMTkuMDk5LDE1LjkxLDE5LjA5OSwxMy45OTN6Ii8+PC9zdmc+"},
+  "powershell": {"nombre":"PowerShell","color":"#5391FE","fondo":"#ffffff","origen":"oficial","fuente":"cdn.jsdelivr.net","src":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbDpzcGFjZT0icHJlc2VydmUiIHZpZXdCb3g9IjAgMCAxMjggMTI4Ij48bGluZWFyR3JhZGllbnQgaWQ9ImEiIHgxPSI5Ni4zMDYiIHgyPSIyNS40NTQiIHkxPSIzNS4xNDQiIHkyPSI5OC40MzEiIGdyYWRpZW50VHJhbnNmb3JtPSJtYXRyaXgoMSAwIDAgLTEgMCAxMjgpIiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjYTljOGZmIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjYzdlNmZmIi8+PC9saW5lYXJHcmFkaWVudD48cGF0aCBmaWxsPSJ1cmwoI2EpIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik03LjIgMTEwLjVjLTEuNyAwLTMuMS0uNy00LjEtMS45LTEtMS4yLTEuMy0yLjktLjktNC42bDE4LjYtODAuNWMuOC0zLjQgNC02IDcuNC02aDkyLjZjMS43IDAgMy4xLjcgNC4xIDEuOSAxIDEuMiAxLjMgMi45LjkgNC42bC0xOC42IDgwLjVjLS44IDMuNC00IDYtNy40IDZINy4yeiIgY2xpcC1ydWxlPSJldmVub2RkIiBvcGFjaXR5PSIuOCIvPjxsaW5lYXJHcmFkaWVudCBpZD0iYiIgeDE9IjI1LjMzNiIgeDI9Ijk0LjU2OSIgeTE9Ijk4LjMzIiB5Mj0iMzYuODQ3IiBncmFkaWVudFRyYW5zZm9ybT0ibWF0cml4KDEgMCAwIC0xIDAgMTI4KSIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzJkNDY2NCIvPjxzdG9wIG9mZnNldD0iLjE2OSIgc3RvcC1jb2xvcj0iIzI5NDA1YiIvPjxzdG9wIG9mZnNldD0iLjQ0NSIgc3RvcC1jb2xvcj0iIzFlMmY0MyIvPjxzdG9wIG9mZnNldD0iLjc5IiBzdG9wLWNvbG9yPSIjMGMxMzFiIi8+PHN0b3Agb2Zmc2V0PSIxIi8+PC9saW5lYXJHcmFkaWVudD48cGF0aCBmaWxsPSJ1cmwoI2IpIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0xMjAuMyAxOC41SDI4LjVjLTIuOSAwLTUuNyAyLjMtNi40IDUuMkwzLjcgMTA0LjNjLS43IDIuOSAxLjEgNS4yIDQgNS4yaDkxLjhjMi45IDAgNS43LTIuMyA2LjQtNS4ybDE4LjQtODAuNWMuNy0yLjktMS4xLTUuMy00LTUuM3oiIGNsaXAtcnVsZT0iZXZlbm9kZCIvPjxwYXRoIGZpbGw9IiMyQzU1OTEiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTY0LjIgODguM2gyMi4zYzIuNiAwIDQuNyAyLjIgNC43IDQuOXMtMi4xIDQuOS00LjcgNC45SDY0LjJjLTIuNiAwLTQuNy0yLjItNC43LTQuOXMyLjEtNC45IDQuNy00Ljl6TTc4LjcgNjYuNWMtLjQuOC0xLjIgMS42LTIuNiAyLjZMMzQuNiA5OC45Yy0yLjMgMS42LTUuNSAxLTcuMy0xLjQtMS43LTIuNC0xLjMtNS43LjktNy4zbDM3LjQtMjcuMXYtLjZsLTIzLjUtMjVjLTEuOS0yLTEuNy01LjMuNC03LjQgMi4yLTIgNS41LTIgNy40IDBsMjguMiAzMGMxLjcgMS45IDEuOCA0LjUuNiA2LjR6IiBjbGlwLXJ1bGU9ImV2ZW5vZGQiLz48cGF0aCBmaWxsPSIjRkZGIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik03Ny42IDY1LjVjLS40LjgtMS4yIDEuNi0yLjYgMi42TDMzLjYgOTcuOWMtMi4zIDEuNi01LjUgMS03LjMtMS40LTEuNy0yLjQtMS4zLTUuNy45LTcuM2wzNy40LTI3LjF2LS42bC0yMy41LTI1Yy0xLjktMi0xLjctNS4zLjQtNy40IDIuMi0yIDUuNS0yIDcuNCAwbDI4LjIgMzBjMS43IDEuOCAxLjggNC40LjUgNi40ek02My41IDg3LjhoMjIuM2MyLjYgMCA0LjcgMi4xIDQuNyA0LjYgMCAyLjYtMi4xIDQuNi00LjcgNC42SDYzLjVjLTIuNiAwLTQuNy0yLjEtNC43LTQuNiAwLTIuNiAyLjEtNC42IDQuNy00LjZ6IiBjbGlwLXJ1bGU9ImV2ZW5vZGQiLz48L3N2Zz4="},
+  "playwright": {"nombre":"Playwright","color":"#2EAD33","fondo":"#ffffff","origen":"oficial","fuente":"playwright.dev","src":"data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAwIiBoZWlnaHQ9IjQwMCIgdmlld0JveD0iMCAwIDQwMCA0MDAiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxwYXRoIGQ9Ik0xMzYuNDQ0IDIyMS41NTZDMTIzLjU1OCAyMjUuMjEzIDExNS4xMDQgMjMxLjYyNSAxMDkuNTM1IDIzOC4wMzJDMTE0Ljg2OSAyMzMuMzY0IDEyMi4wMTQgMjI5LjA4IDEzMS42NTIgMjI2LjM0OEMxNDEuNTEgMjIzLjU1NCAxNDkuOTIgMjIzLjU3NCAxNTYuODY5IDIyNC45MTVWMjE5LjQ4MUMxNTAuOTQxIDIxOC45MzkgMTQ0LjE0NSAyMTkuMzcxIDEzNi40NDQgMjIxLjU1NlpNMTA4Ljk0NiAxNzUuODc2TDYxLjA4OTUgMTg4LjQ4NEM2MS4wODk1IDE4OC40ODQgNjEuOTYxNyAxODkuNzE2IDYzLjU3NjcgMTkxLjM2TDEwNC4xNTMgMTgwLjY2OEMxMDQuMTUzIDE4MC42NjggMTAzLjU3OCAxODguMDc3IDk4LjU4NDcgMTk0LjcwNUMxMDguMDMgMTg3LjU1OSAxMDguOTQ2IDE3NS44NzYgMTA4Ljk0NiAxNzUuODc2Wk0xNDkuMDA1IDI4OC4zNDdDODEuNjU4MiAzMDYuNDg2IDQ2LjAyNzIgMjI4LjQzOCAzNS4yMzk2IDE4Ny45MjhDMzAuMjU1NiAxNjkuMjI5IDI4LjA3OTkgMTU1LjA2NyAyNy41IDE0NS45MjhDMjcuNDM3NyAxNDQuOTc5IDI3LjQ2NjUgMTQ0LjE3OSAyNy41MzM2IDE0My40NDZDMjQuMDQgMTQzLjY1NyAyMi4zNjc0IDE0NS40NzMgMjIuNzA3NyAxNTAuNzIxQzIzLjI4NzYgMTU5Ljg1NSAyNS40NjMzIDE3NC4wMTYgMzAuNDQ3MyAxOTIuNzIxQzQxLjIzMDEgMjMzLjIyNSA3Ni44NjU5IDMxMS4yNzMgMTQ0LjIxMyAyOTMuMTM0QzE1OC44NzIgMjg5LjE4NSAxNjkuODg1IDI4MS45OTIgMTc4LjE1MiAyNzIuODFDMTcwLjUzMiAyNzkuNjkyIDE2MC45OTUgMjg1LjExMiAxNDkuMDA1IDI4OC4zNDdaTTE2MS42NjEgMTI4LjExVjEzMi45MDNIMTg4LjA3N0MxODcuNTM1IDEzMS4yMDYgMTg2Ljk4OSAxMjkuNjc3IDE4Ni40NDcgMTI4LjExSDE2MS42NjFaIiBmaWxsPSIjMkQ0NTUyIi8+CjxwYXRoIGQ9Ik0xOTMuOTgxIDE2Ny41ODRDMjA1Ljg2MSAxNzAuOTU4IDIxMi4xNDQgMTc5LjI4NyAyMTUuNDY1IDE4Ni42NThMMjI4LjcxMSAxOTAuNDJDMjI4LjcxMSAxOTAuNDIgMjI2LjkwNCAxNjQuNjIzIDIwMy41NyAxNTcuOTk1QzE4MS43NDEgMTUxLjc5MyAxNjguMzA4IDE3MC4xMjQgMTY2LjY3NCAxNzIuNDk2QzE3My4wMjQgMTY3Ljk3MiAxODIuMjk3IDE2NC4yNjggMTkzLjk4MSAxNjcuNTg0Wk0yOTkuNDIyIDE4Ni43NzdDMjc3LjU3MyAxODAuNTQ3IDI2NC4xNDUgMTk4LjkxNiAyNjIuNTM1IDIwMS4yNTVDMjY4Ljg5IDE5Ni43MzYgMjc4LjE1OCAxOTMuMDMxIDI4OS44MzcgMTk2LjM2MkMzMDEuNjk4IDE5OS43NDEgMzA3Ljk3NiAyMDguMDYgMzExLjMwNyAyMTUuNDM2TDMyNC41NzIgMjE5LjIxMkMzMjQuNTcyIDIxOS4yMTIgMzIyLjczNiAxOTMuNDEgMjk5LjQyMiAxODYuNzc3Wk0yODYuMjYyIDI1NC43OTVMMTc2LjA3MiAyMjMuOTlDMTc2LjA3MiAyMjMuOTkgMTc3LjI2NSAyMzAuMDM4IDE4MS44NDIgMjM3Ljg2OUwyNzQuNjE3IDI2My44MDVDMjgyLjI1NSAyNTkuMzg2IDI4Ni4yNjIgMjU0Ljc5NSAyODYuMjYyIDI1NC43OTVaTTIwOS44NjcgMzIxLjEwMkMxMjIuNjE4IDI5Ny43MSAxMzMuMTY2IDE4Ni41NDMgMTQ3LjI4NCAxMzMuODY1QzE1My4wOTcgMTEyLjE1NiAxNTkuMDczIDk2LjAyMDMgMTY0LjAyOSA4NS4yMDRDMTYxLjA3MiA4NC41OTUzIDE1OC42MjMgODYuMTUyOSAxNTYuMjAzIDkxLjA3NDZDMTUwLjk0MSAxMDEuNzQ3IDE0NC4yMTIgMTE5LjEyNCAxMzcuNyAxNDMuNDVDMTIzLjU4NiAxOTYuMTI3IDExMy4wMzggMzA3LjI5IDIwMC4yODMgMzMwLjY4MkMyNDEuNDA2IDM0MS42OTkgMjczLjQ0MiAzMjQuOTU1IDI5Ny4zMjMgMjk4LjY1OUMyNzQuNjU1IDMxOS4xOSAyNDUuNzE0IDMzMC43MDEgMjA5Ljg2NyAzMjEuMTAyWiIgZmlsbD0iIzJENDU1MiIvPgo8cGF0aCBkPSJNMTYxLjY2MSAyNjIuMjk2VjIzOS44NjNMOTkuMzMyNCAyNTcuNTM3Qzk5LjMzMjQgMjU3LjUzNyAxMDMuOTM4IDIzMC43NzcgMTM2LjQ0NCAyMjEuNTU2QzE0Ni4zMDIgMjE4Ljc2MiAxNTQuNzEzIDIxOC43ODEgMTYxLjY2MSAyMjAuMTIzVjEyOC4xMUgxOTIuODY5QzE4OS40NzEgMTE3LjYxIDE4Ni4xODQgMTA5LjUyNiAxODMuNDIzIDEwMy45MDlDMTc4Ljg1NiA5NC42MTIgMTc0LjE3NCAxMDAuNzc1IDE2My41NDUgMTA5LjY2NUMxNTYuMDU5IDExNS45MTkgMTM3LjEzOSAxMjkuMjYxIDEwOC42NjggMTM2LjkzM0M4MC4xOTY2IDE0NC42MSA1Ny4xNzkgMTQyLjU3NCA0Ny41NzUyIDE0MC45MTFDMzMuOTYwMSAxMzguNTYyIDI2LjgzODcgMTM1LjU3MiAyNy41MDQ5IDE0NS45MjhDMjguMDg0NyAxNTUuMDYyIDMwLjI2MDUgMTY5LjIyNCAzNS4yNDQ1IDE4Ny45MjhDNDYuMDI3MiAyMjguNDMzIDgxLjY2MyAzMDYuNDgxIDE0OS4wMSAyODguMzQyQzE2Ni42MDIgMjgzLjYwMiAxNzkuMDE5IDI3NC4yMzMgMTg3LjYyNiAyNjIuMjkxSDE2MS42NjFWMjYyLjI5NlpNNjEuMDg0OCAxODguNDg0TDEwOC45NDYgMTc1Ljg3NkMxMDguOTQ2IDE3NS44NzYgMTA3LjU1MSAxOTQuMjg4IDg5LjYwODcgMTk5LjAxOEM3MS42NjE0IDIwMy43NDMgNjEuMDg0OCAxODguNDg0IDYxLjA4NDggMTg4LjQ4NFoiIGZpbGw9IiNFMjU3NEMiLz4KPHBhdGggZD0iTTM0MS43ODYgMTI5LjE3NEMzMjkuMzQ1IDEzMS4zNTUgMjk5LjQ5OCAxMzQuMDcyIDI2Mi42MTIgMTI0LjE4NUMyMjUuNzE2IDExNC4zMDQgMjAxLjIzNiA5Ny4wMjI0IDE5MS41MzcgODguODk5NEMxNzcuNzg4IDc3LjM4MzQgMTcxLjc0IDY5LjM4MDIgMTY1Ljc4OCA4MS40ODU3QzE2MC41MjYgOTIuMTYzIDE1My43OTcgMTA5LjU0IDE0Ny4yODQgMTMzLjg2NkMxMzMuMTcxIDE4Ni41NDMgMTIyLjYyMyAyOTcuNzA2IDIwOS44NjcgMzIxLjA5OEMyOTcuMDkzIDM0NC40NyAzNDMuNTMgMjQyLjkyIDM1Ny42NDQgMTkwLjIzOEMzNjQuMTU3IDE2NS45MTcgMzY3LjAxMyAxNDcuNSAzNjcuNzk5IDEzNS42MjVDMzY4LjY5NSAxMjIuMTczIDM1OS40NTUgMTI2LjA3OCAzNDEuNzg2IDEyOS4xNzRaTTE2Ni40OTcgMTcyLjc1NkMxNjYuNDk3IDE3Mi43NTYgMTgwLjI0NiAxNTEuMzcyIDIwMy41NjUgMTU4QzIyNi44OTkgMTY0LjYyOCAyMjguNzA2IDE5MC40MjUgMjI4LjcwNiAxOTAuNDI1TDE2Ni40OTcgMTcyLjc1NlpNMjIzLjQyIDI2OC43MTNDMTgyLjQwMyAyNTYuNjk4IDE3Ni4wNzcgMjIzLjk5IDE3Ni4wNzcgMjIzLjk5TDI4Ni4yNjIgMjU0Ljc5NkMyODYuMjYyIDI1NC43OTEgMjY0LjAyMSAyODAuNTc4IDIyMy40MiAyNjguNzEzWk0yNjIuMzc3IDIwMS40OTVDMjYyLjM3NyAyMDEuNDk1IDI3Ni4xMDcgMTgwLjEyNiAyOTkuNDIyIDE4Ni43NzNDMzIyLjczNiAxOTMuNDExIDMyNC41NzIgMjE5LjIwOCAzMjQuNTcyIDIxOS4yMDhMMjYyLjM3NyAyMDEuNDk1WiIgZmlsbD0iIzJFQUQzMyIvPgo8cGF0aCBkPSJNMTM5Ljg4IDI0Ni4wNEw5OS4zMzI0IDI1Ny41MzJDOTkuMzMyNCAyNTcuNTMyIDEwMy43MzcgMjMyLjQ0IDEzMy42MDcgMjIyLjQ5NkwxMTAuNjQ3IDEzNi4zM0wxMDguNjYzIDEzNi45MzNDODAuMTkxOCAxNDQuNjExIDU3LjE3NDIgMTQyLjU3NCA0Ny41NzA0IDE0MC45MTFDMzMuOTU1NCAxMzguNTYzIDI2LjgzNCAxMzUuNTcyIDI3LjUwMDEgMTQ1LjkyOUMyOC4wOCAxNTUuMDYzIDMwLjI1NTcgMTY5LjIyNCAzNS4yMzk3IDE4Ny45MjlDNDYuMDIyNSAyMjguNDMzIDgxLjY1ODMgMzA2LjQ4MSAxNDkuMDA1IDI4OC4zNDJMMTUwLjk4OSAyODcuNzE5TDEzOS44OCAyNDYuMDRaTTYxLjA4NDggMTg4LjQ4NUwxMDguOTQ2IDE3NS44NzZDMTA4Ljk0NiAxNzUuODc2IDEwNy41NTEgMTk0LjI4OCA4OS42MDg3IDE5OS4wMThDNzEuNjYxNSAyMDMuNzQzIDYxLjA4NDggMTg4LjQ4NSA2MS4wODQ4IDE4OC40ODVaIiBmaWxsPSIjRDY1MzQ4Ii8+CjxwYXRoIGQ9Ik0yMjUuMjcgMjY5LjE2M0wyMjMuNDE1IDI2OC43MTJDMTgyLjM5OCAyNTYuNjk4IDE3Ni4wNzIgMjIzLjk5IDE3Ni4wNzIgMjIzLjk5TDIzMi44OSAyMzkuODcyTDI2Mi45NzEgMTI0LjI4MUwyNjIuNjA3IDEyNC4xODVDMjI1LjcxMSAxMTQuMzA0IDIwMS4yMzIgOTcuMDIyNCAxOTEuNTMyIDg4Ljg5OTRDMTc3Ljc4MyA3Ny4zODM0IDE3MS43MzUgNjkuMzgwMiAxNjUuNzgzIDgxLjQ4NTdDMTYwLjUyNiA5Mi4xNjMgMTUzLjc5NyAxMDkuNTQgMTQ3LjI4NCAxMzMuODY2QzEzMy4xNzEgMTg2LjU0MyAxMjIuNjIzIDI5Ny43MDYgMjA5Ljg2NyAzMjEuMDk3TDIxMS42NTUgMzIxLjVMMjI1LjI3IDI2OS4xNjNaTTE2Ni40OTcgMTcyLjc1NkMxNjYuNDk3IDE3Mi43NTYgMTgwLjI0NiAxNTEuMzcyIDIwMy41NjUgMTU4QzIyNi44OTkgMTY0LjYyOCAyMjguNzA2IDE5MC40MjUgMjI4LjcwNiAxOTAuNDI1TDE2Ni40OTcgMTcyLjc1NloiIGZpbGw9IiMxRDhEMjIiLz4KPHBhdGggZD0iTTE0MS45NDYgMjQ1LjQ1MUwxMzEuMDcyIDI0OC41MzdDMTMzLjY0MSAyNjMuMDE5IDEzOC4xNjkgMjc2LjkxNyAxNDUuMjc2IDI4OS4xOTVDMTQ2LjUxMyAyODguOTIyIDE0Ny43NCAyODguNjg3IDE0OSAyODguMzQyQzE1Mi4zMDIgMjg3LjQ1MSAxNTUuMzY0IDI4Ni4zNDggMTU4LjMxMiAyODUuMTQ1QzE1MC4zNzEgMjczLjM2MSAxNDUuMTE4IDI1OS43ODkgMTQxLjk0NiAyNDUuNDUxWk0xMzcuNyAxNDMuNDUxQzEzMi4xMTIgMTY0LjMwNyAxMjcuMTEzIDE5NC4zMjYgMTI4LjQ4OSAyMjQuNDM2QzEzMC45NTIgMjIzLjM2NyAxMzMuNTU0IDIyMi4zNzEgMTM2LjQ0NCAyMjEuNTUxTDEzOC40NTcgMjIxLjEwMUMxMzYuMDAzIDE4OC45MzkgMTQxLjMwOCAxNTYuMTY1IDE0Ny4yODQgMTMzLjg2NkMxNDguNzk5IDEyOC4yMjUgMTUwLjMxOCAxMjIuOTc4IDE1MS44MzIgMTE4LjA4NUMxNDkuMzkzIDExOS42MzcgMTQ2Ljc2NyAxMjEuMjI4IDE0My43NzYgMTIyLjg2N0MxNDEuNzU5IDEyOS4wOTMgMTM5LjcyMiAxMzUuODk4IDEzNy43IDE0My40NTFaIiBmaWxsPSIjQzA0QjQxIi8+Cjwvc3ZnPg=="},
+  "chrome": {"nombre":"Google Chrome","color":"#4285F4","fondo":"#ffffff","origen":"oficial","fuente":"cdn.jsdelivr.net","src":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4Ij48Y2lyY2xlIGZpbGw9IiNmZmYiIGN4PSI2NC4xNDkiIGN5PSI2NC4yMzYiIHI9IjYwLjk5OSIvPjxwYXRoIGZpbGwtb3BhY2l0eT0iLjEiIGQ9Ik0xMDIuOTY2IDc1LjMyN2MwLTIxLjQzOS0xNy4zNzktMzguODE5LTM4LjgxNy0zOC44MTlzLTM4LjgxOCAxNy4zOC0zOC44MTggMzguODE5aDExLjA5YzAtMTUuMzE0IDEyLjQxNS0yNy43MjcgMjcuNzI3LTI3LjcyNyAxNS4zMTMgMCAyNy43MjcgMTIuNDEzIDI3LjcyNyAyNy43MjciLz48Y2lyY2xlIGZpbGwtb3BhY2l0eT0iLjEiIGN4PSI2Ni45MjIiIGN5PSI3MS45OTkiIHI9IjIxLjA3MiIvPjxsaW5lYXJHcmFkaWVudCBpZD0iY2hyb21lLW9yaWdpbmFsLWEiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIiB4MT0iMzk1LjE5MSIgeTE9IjQ4NC4xNjgiIHgyPSIzOTUuMTkxIiB5Mj0iNDg0LjcyMyIgZ3JhZGllbnRUcmFuc2Zvcm09Im1hdHJpeCg4MiAwIDAgODIgLTMyMzQxLjUgLTM5NjYwLjMxMykiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzgxQjRFMCIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzBDNUE5NCIvPjwvbGluZWFyR3JhZGllbnQ+PGNpcmNsZSBmaWxsPSJ1cmwoI2Nocm9tZS1vcmlnaW5hbC1hKSIgY3g9IjY0LjE0OSIgY3k9IjY0LjIzNSIgcj0iMjIuNzM2Ii8+PGxpbmVhckdyYWRpZW50IGlkPSJjaHJvbWUtb3JpZ2luYWwtYiIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiIHgxPSItNjA4LjkxIiB5MT0iLTU5Ny42NDgiIHgyPSItNjA4LjkxIiB5Mj0iLTU0Ny4xODUiIGdyYWRpZW50VHJhbnNmb3JtPSJ0cmFuc2xhdGUoNjc1IDU5OS43NzUpIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNGMDZCNTkiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNERjIyMjciLz48L2xpbmVhckdyYWRpZW50PjxwYXRoIGZpbGw9InVybCgjY2hyb21lLW9yaWdpbmFsLWIpIiBkPSJNMTE5LjYwMiAzNi41MDhDMTA0LjMzNiA1Ljc5MiA2Ny4wNi02LjczMiAzNi4zNDMgOC41MzRBNjIuMTA1IDYyLjEwNSAwIDAwMTIuNTc4IDI5LjNsMjQuOTU1IDQzLjI1M2MtNC41OTctMTQuNjA2IDMuNTIxLTMwLjE3NCAxOC4xMjctMzQuNzdhMjcuNjc2IDI3LjY3NiAwIDAxNy45MzUtMS4yNzQiLz48bGluZWFyR3JhZGllbnQgaWQ9ImNocm9tZS1vcmlnaW5hbC1jIiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSIgeDE9Ii02NTcuODM1IiB5MT0iLTQ5MS4zOTMiIHgyPSItNjMyLjMyNyIgeTI9Ii01MzMuNTM3IiBncmFkaWVudFRyYW5zZm9ybT0idHJhbnNsYXRlKDY3NSA1OTkuNzc1KSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjMzg4QjQxIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjNENCNzQ5Ii8+PC9saW5lYXJHcmFkaWVudD48cGF0aCBmaWxsPSJ1cmwoI2Nocm9tZS1vcmlnaW5hbC1jKSIgZD0iTTEyLjU3OCAyOS4zYy0xOS4xIDI4LjQ5Mi0xMS40ODYgNjcuMDcxIDE3LjAwNSA4Ni4xNzFhNjIuMTMzIDYyLjEzMyAwIDAwMjkuNTc1IDEwLjMxOWwyNi4wNjMtNDQuMzYzYy05Ljc0NSAxMS44MTEtMjcuMjIgMTMuNDg2LTM5LjAzMiAzLjc0YTI3LjcxNyAyNy43MTcgMCAwMS04LjY1Ny0xMi42MTMiLz48bGluZWFyR3JhZGllbnQgaWQ9ImNocm9tZS1vcmlnaW5hbC1kIiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSIgeDE9Ii01NzIuMzg1IiB5MT0iLTQ4Ni45MSIgeDI9Ii01OTkuNTU3IiB5Mj0iLTU1Mi4zNDUiIGdyYWRpZW50VHJhbnNmb3JtPSJ0cmFuc2xhdGUoNjc1IDU5OS43NzUpIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNFNEIwMjIiLz48c3RvcCBvZmZzZXQ9Ii4zIiBzdG9wLWNvbG9yPSIjRkNEMjA5Ii8+PC9saW5lYXJHcmFkaWVudD48cGF0aCBmaWxsPSJ1cmwoI2Nocm9tZS1vcmlnaW5hbC1kKSIgZD0iTTU5LjE1OCAxMjUuNzkxYzM0LjIwNCAyLjU4NSA2NC4wMjctMjMuMDQ3IDY2LjYxMy01Ny4yNWE2Mi4wOTcgNjIuMDk3IDAgMDAtNi4xNy0zMi4wMzFINjMuNTk1YzE1LjMxMi4wNyAyNy42NyAxMi41NDEgMjcuNTk4IDI3Ljg1NGEyNy43MjUgMjcuNzI1IDAgMDEtNS45NzIgMTcuMDY0Ii8+PGxpbmVhckdyYWRpZW50IGlkPSJjaHJvbWUtb3JpZ2luYWwtZSIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiIHgxPSItNjQ5LjM5MSIgeTE9Ii01MjguODg1IiB4Mj0iLTY0OS4zOTEiIHkyPSItNTczLjI0NyIgZ3JhZGllbnRUcmFuc2Zvcm09InRyYW5zbGF0ZSg2NzUgNTk5Ljc3NSkiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1vcGFjaXR5PSIuMTUiLz48c3RvcCBvZmZzZXQ9Ii4zIiBzdG9wLW9wYWNpdHk9Ii4wNiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1vcGFjaXR5PSIuMDMiLz48L2xpbmVhckdyYWRpZW50PjxwYXRoIGZpbGw9InVybCgjY2hyb21lLW9yaWdpbmFsLWUpIiBkPSJNMTIuNTc4IDI5LjNsMjQuOTU1IDQzLjI1M2EyNy43MjUgMjcuNzI1IDAgMDExLjEwNy0xOC44NTRMMTMuNjg2IDI3LjYzNiIvPjxsaW5lYXJHcmFkaWVudCBpZD0iY2hyb21lLW9yaWdpbmFsLWYiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIiB4MT0iLTU4OC4xNTgiIHkxPSItNTE0LjU1OSIgeDI9Ii02MTguNjU3IiB5Mj0iLTQ4My41MDUiIGdyYWRpZW50VHJhbnNmb3JtPSJ0cmFuc2xhdGUoNjc1IDU5OS43NzUpIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3Atb3BhY2l0eT0iLjE1Ii8+PHN0b3Agb2Zmc2V0PSIuMyIgc3RvcC1vcGFjaXR5PSIuMDYiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3Atb3BhY2l0eT0iLjAzIi8+PC9saW5lYXJHcmFkaWVudD48cGF0aCBmaWxsPSJ1cmwoI2Nocm9tZS1vcmlnaW5hbC1mKSIgZD0iTTU5LjE1OCAxMjUuNzkxbDI2LjA2My00NC4zNjNhMjcuNzMxIDI3LjczMSAwIDAxLTE2LjA4MiA5LjQyNmwtMTEuMDkxIDM0LjkzNyIvPjxsaW5lYXJHcmFkaWVudCBpZD0iY2hyb21lLW9yaWdpbmFsLWciIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIiB4MT0iLTU4OC42IiB5MT0iLTUwNS42MjEiIHgyPSItNTg0LjE2MyIgeTI9Ii01NDkuNDMxIiBncmFkaWVudFRyYW5zZm9ybT0idHJhbnNsYXRlKDY3NSA1OTkuNzc1KSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLW9wYWNpdHk9Ii4xNSIvPjxzdG9wIG9mZnNldD0iLjMiIHN0b3Atb3BhY2l0eT0iLjA2Ii8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLW9wYWNpdHk9Ii4wMyIvPjwvbGluZWFyR3JhZGllbnQ+PHBhdGggZmlsbD0idXJsKCNjaHJvbWUtb3JpZ2luYWwtZykiIGQ9Ik0xMTkuNjAyIDM2LjUwOEg2My41OTVhMjcuNzI3IDI3LjcyNyAwIDAxMjEuNjI2IDEwLjUzN2wzNS40OTEtOC44NzMiLz48L3N2Zz4="},
+  "mindx": {"nombre":"MindX","color":"#2F5BD7","fondo":"#ffffff","origen":"oficial","fuente":"favicon mindx.work","src":"data:image/x-icon;base64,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"},
+  "git": {"nombre":"Git","color":"#F05032","fondo":"#ffffff","origen":"oficial","fuente":"simple-icons","src":"data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjRjA1MDMyIiByb2xlPSJpbWciIHZpZXdCb3g9IjAgMCAyNCAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48dGl0bGU+R2l0PC90aXRsZT48cGF0aCBkPSJNMTMuMDkgMjMuNTQ5YTEuNTQgMS41NCAwIDAgMS0yLjE4IDBMLjQ1MSAxMy4wODlhMS41NCAxLjU0IDAgMCAxIDAtMi4xNzlsNy4xOTEtNy4xOSAyLjczMyAyLjczM2ExLjg1IDEuODUgMCAwIDAgLjk2NCAyLjMyNnY2LjY2YTEuODQ5IDEuODQ5IDAgMSAwIDEuNTQgMFY4Ljk1N2wyLjUwOCAyLjUwOGExLjg1IDEuODUgMCAxIDAgMS4wOS0xLjA5bC0yLjYzNC0yLjYzNGExLjg1IDEuODUgMCAwIDAtMi4zNzgtMi4zNzdMOC43MyAyLjYzIDEwLjkxLjQ1MWExLjU0IDEuNTQgMCAwIDEgMi4xNzkgMGwxMC40NTkgMTAuNDZhMS41NCAxLjU0IDAgMCAxIDAgMi4xNzl6Ii8+PC9zdmc+"},
+  "github": {"nombre":"GitHub","color":"#181717","fondo":"#ffffff","origen":"oficial","fuente":"simple-icons","src":"data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjMTgxNzE3IiByb2xlPSJpbWciIHZpZXdCb3g9IjAgMCAyNCAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48dGl0bGU+R2l0SHViPC90aXRsZT48cGF0aCBkPSJNMTIgLjI5N2MtNi42MyAwLTEyIDUuMzczLTEyIDEyIDAgNS4zMDMgMy40MzggOS44IDguMjA1IDExLjM4NS42LjExMy44Mi0uMjU4LjgyLS41NzcgMC0uMjg1LS4wMS0xLjA0LS4wMTUtMi4wNC0zLjMzOC43MjQtNC4wNDItMS42MS00LjA0Mi0xLjYxQzQuNDIyIDE4LjA3IDMuNjMzIDE3LjcgMy42MzMgMTcuN2MtMS4wODctLjc0NC4wODQtLjcyOS4wODQtLjcyOSAxLjIwNS4wODQgMS44MzggMS4yMzYgMS44MzggMS4yMzYgMS4wNyAxLjgzNSAyLjgwOSAxLjMwNSAzLjQ5NS45OTguMTA4LS43NzYuNDE3LTEuMzA1Ljc2LTEuNjA1LTIuNjY1LS4zLTUuNDY2LTEuMzMyLTUuNDY2LTUuOTMgMC0xLjMxLjQ2NS0yLjM4IDEuMjM1LTMuMjItLjEzNS0uMzAzLS41NC0xLjUyMy4xMDUtMy4xNzYgMCAwIDEuMDA1LS4zMjIgMy4zIDEuMjMuOTYtLjI2NyAxLjk4LS4zOTkgMy0uNDA1IDEuMDIuMDA2IDIuMDQuMTM4IDMgLjQwNSAyLjI4LTEuNTUyIDMuMjg1LTEuMjMgMy4yODUtMS4yMy42NDUgMS42NTMuMjQgMi44NzMuMTIgMy4xNzYuNzY1Ljg0IDEuMjMgMS45MSAxLjIzIDMuMjIgMCA0LjYxLTIuODA1IDUuNjI1LTUuNDc1IDUuOTIuNDIuMzYuODEgMS4wOTYuODEgMi4yMiAwIDEuNjA2LS4wMTUgMi44OTYtLjAxNSAzLjI4NiAwIC4zMTUuMjEuNjkuODI1LjU3QzIwLjU2NSAyMi4wOTIgMjQgMTcuNTkyIDI0IDEyLjI5N2MwLTYuNjI3LTUuMzczLTEyLTEyLTEyIi8+PC9zdmc+"},
+  "githubpages": {"nombre":"GitHub Pages","color":"#222222","fondo":"#ffffff","origen":"oficial","fuente":"simple-icons","src":"data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjMjIyMjIyIiByb2xlPSJpbWciIHZpZXdCb3g9IjAgMCAyNCAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48dGl0bGU+R2l0SHViIFBhZ2VzPC90aXRsZT48cGF0aCBkPSJNMTQuMDg4IDEzLjEyNmgtLjI5NlY5Ljg1OGguOTk4Yy44MTUgMCAxLjA5NC40NyAxLjA5NC45OHMtLjI4Ljk4LTEuMDk0Ljk4aC0uNzAxdjEuMzA4em0wLTEuNTgyaC43NGEuNjQyLjY0MiAwIDAgMCAuNzMzLS43MDUuNjQyLjY0MiAwIDAgMC0uNzMyLS43MDZoLS43NDF6bTIuODgxLS4zN2ExLjkxMyAxLjkxMyAwIDAgMC0uNjUzLjExdi0uMjYyYTEuNzU2IDEuNzU2IDAgMCAxIC42NTMtLjExOGMuNjU0IDAgLjgyNC4yOTcuODI0LjczMnYxLjQ5aC0uMTdsLS4wNjYtLjE3NGExLjE0MyAxLjE0MyAwIDAgMS0uNjU3LjIxOC42NjMuNjYzIDAgMCAxLS43NjMtLjcwMmMwLS4zNy4yMDUtLjY0NS43NzYtLjY4bC41NzUtLjAzNXYtLjEyMmMwLS4zMTgtLjExMy0uNDU3LS41MTktLjQ1N3ptLS4wNzguODVjLS4zMS4wMy0uNDQ1LjE5Mi0uNDQ1LjQ0NSAwIC4xOTYuMDQ4LjQzMS40NjIuNDMxYTEuMDU2IDEuMDU2IDAgMCAwIC41OC0uMTc0di0uNzU4em0xLjg2LjQ5M2EuMjUyLjI1MiAwIDAgMC0uMDgzLjE2YzAgLjExLjA1My4xNTguMTY2LjE3bC43NC4wODhjLjQxLjA0NC41OTguMjA1LjU5OC41ODQgMCAuNTMyLS41MzIuNzQtMS4xMzMuNzQtLjYxIDAtLjk3Ni0uMTc4LS45NzYtLjY1N2EuNjA5LjYwOSAwIDAgMSAuNDQ5LS41NzV2LS4wMDVhLjMyMS4zMjEgMCAwIDEtLjE0LS4yODcuMzkyLjM5MiAwIDAgMSAuMTY2LS4yOTcuNzQ2Ljc0NiAwIDAgMS0uMzQ5LS43MTRjMC0uNDQ5LjE5Mi0uODIuODUtLjgyYTEuMzYgMS4zNiAwIDAgMSAuMzQ5LjA0NGguNzR2LjE2NWwtLjM2NS4xMDVhLjkwOC45MDggMCAwIDEgLjEyNi41MDVjMCAuNDQ5LS4xOTIuODItLjg1LjgyYTEuMzk3IDEuMzk3IDAgMCAxLS4yODgtLjAyN3ptLjEyNy41ODhjLS4yODguMDY1LS41MzIuMi0uNTMyLjQ4IDAgLjMyMi4yNDQuNDEzLjY5My40MTMuNDM1IDAgLjg0NS0uMTA5Ljg0NS0uNDggMC0uMjIxLS4xMDUtLjMwOS0uMzctLjM0em0uNzI3LTEuMzgxYzAtLjI4OC0uMDU2LS41NTQtLjU2Ni0uNTU0LS41MSAwLS41NjcuMjY2LS41NjcuNTU0IDAgLjI4OC4wNTcuNTUzLjU2Ny41NTMuNTEgMCAuNTY2LS4yNjYuNTY2LS41NTR6bTEuNjM3LS44MmMuNzQgMCAuODI4LjUwNi44MjggMS4xMzN2LjE0aC0xLjQzOGMuMDE4LjM3OS4xMTguNzIzLjYxLjcyM2ExLjY2NSAxLjY2NSAwIDAgMCAuNzE5LS4xMjJ2LjI2MWExLjc2NSAxLjc2NSAwIDAgMS0uNzE5LjEzMWMtLjczNiAwLS45MTUtLjUwNS0uOTE1LTEuMTMzcy4xNzktMS4xMzMuOTE1LTEuMTMzem0tLjYxIDEuMDI0aDEuMTMzYzAtLjM4Ny0uMDIyLS43NTMtLjUyMy0uNzUzLS41MDYgMC0uNTk3LjM2LS42MS43NTN6bTIuNjAxLS4wNTJjLjYxOS4wNTcuNzY3LjI2Ni43NjcuNjIzIDAgLjMzNi0uMjEzLjY3MS0uODc2LjY3MWEyLjE0NyAyLjE0NyAwIDAgMS0uNjQ5LS4xMDlWMTIuOGExLjkyNCAxLjkyNCAwIDAgMCAuNjU0LjFjLjQ1MyAwIC41NzUtLjE5Mi41NzUtLjM5NyAwLS4yLS4wNjEtLjM0LS40OTItLjM3NC0uNjMyLS4wNTctLjc2My0uMjgtLjc2My0uNTggMC0uMzEuMi0uNjQ1LjgxNS0uNjQ1YTEuNjI3IDEuNjI3IDAgMCAxIC42MjcuMTF2LjI2YTEuNzk5IDEuNzk5IDAgMCAwLS42MzEtLjFjLS40MzIgMC0uNTIzLjE2Mi0uNTIzLjM3NiAwIC4xOS4wNzguMjkuNDk2LjMyNnptLTIwLjc4Ny0uNjU5SDEuMzhhLjA1LjA1IDAgMCAwLS4wNS4wNXYuNTIyYS4wNS4wNSAwIDAgMCAuMDUuMDVoLjQxNnYuNjQ5YTEuMjY3IDEuMjY3IDAgMCAxLS4zNTEuMDMyYy0uMzA1IDAtLjczMS0uMTEyLS43MzEtMS4wNDhzLjQ0My0xLjA2Ljg2LTEuMDZhMS42OSAxLjY5IDAgMCAxIC42MTQuMDk0LjA1LjA1IDAgMCAwIC4wNi0uMDVsLjEyLS41MDRhLjA0Ny4wNDcgMCAwIDAtLjAyLS4wMzkgMS43MTUgMS43MTUgMCAwIDAtLjkwMy0uMTY1Qy43MyA5Ljc0OCAwIDEwLjA1IDAgMTEuNTA4cy44MzcgMS42NzUgMS41NDIgMS42NzVhMS43MzYgMS43MzYgMCAwIDAgLjkzOC0uMjUuMDQzLjA0MyAwIDAgMCAuMDE2LS4wMzh2LTEuNjI4YS4wNS4wNSAwIDAgMC0uMDUtLjA1em01LjU0NS0xLjI5NGEuMDUuMDUgMCAwIDAtLjA1LS4wNUg3LjM0YS4wNS4wNSAwIDAgMC0uMDUuMDV2MS4xNjFoLS45MzZWOS45MjNhLjA1LjA1IDAgMCAwLS4wNS0uMDVoLS42YS4wNS4wNSAwIDAgMC0uMDUuMDV2My4xNDVhLjA1LjA1IDAgMCAwIC4wNS4wNWguNmEuMDUuMDUgMCAwIDAgLjA1LS4wNXYtMS4zNDVoLjkzN2wtLjAwMiAxLjM0NWEuMDUuMDUgMCAwIDAgLjA1LjA1aC42MDNhLjA1LjA1IDAgMCAwIC4wNS0uMDV6bS00LjM4OS40MTJhLjM4OC4zODggMCAxIDAtLjM4Ny4zOTIuMzkuMzkgMCAwIDAgLjM4Ny0uMzkyem0tLjA0MiAyLjA2OHYtMS40NTFhLjA1LjA1IDAgMCAwLS4wNS0uMDVoLS42YS4wNTcuMDU3IDAgMCAwLS4wNTEuMDU2djIuMDhjMCAuMDYuMDM4LjA3OS4wODcuMDc5aC41NGMuMDYgMCAuMDc0LS4wMy4wNzQtLjA4em02Ljc2NC0xLjQ5N2gtLjU5N2EuMDUuMDUgMCAwIDAtLjA1LjA1djEuNTQyYS42NzMuNjczIDAgMCAxLS4zNjcuMTFjLS4yMTUgMC0uMjcyLS4wOTctLjI3Mi0uMzA3di0xLjM0NGEuMDUuMDUgMCAwIDAtLjA1LS4wNWgtLjYwNGEuMDUuMDUgMCAwIDAtLjA1LjA1djEuNDQ2YzAgLjYyNi4zNDguNzc5LjgyOC43NzlhMS4zOTggMS4zOTggMCAwIDAgLjcxLS4yMTcgMS4yNzQgMS4yNzQgMCAwIDAgLjAyMi4xMjguMDUyLjA1MiAwIDAgMCAuMDQ0LjAyN2wuMzg1LS4wMDJhLjA1LjA1IDAgMCAwIC4wNS0uMDV2LTIuMTEyYS4wNS4wNSAwIDAgMC0uMDUtLjA1em0xLjY2Mi0uMDdhMS4xMjEgMS4xMjEgMCAwIDAtLjU2OS4xNVY5LjkyM2EuMDUuMDUgMCAwIDAtLjA1LS4wNWgtLjYwMmEuMDUuMDUgMCAwIDAtLjA1LjA1djMuMTQ1YS4wNS4wNSAwIDAgMCAuMDUuMDVoLjQxOGEuMDUuMDUgMCAwIDAgLjA0NC0uMDI3Ljk3My45NzMgMCAwIDAgLjAyNS0uMTQ0IDEuMDggMS4wOCAwIDAgMCAuNzEzLjIzM2MuNTQ4IDAgLjg2Mi0uMjc4Ljg2Mi0xLjI0OHMtLjUwMi0xLjA5NS0uODQxLTEuMDk1em0tLjIzNSAxLjc3MWEuNzE2LjcxNiAwIDAgMS0uMzQ3LS4xdi0uOTk2YS43OTMuNzkzIDAgMCAxIC4zMDgtLjFjLjIxNS0uMDE5LjQyMi4wNDYuNDIyLjU1OCAwIC41NC0uMDk0LjY0Ny0uMzgzLjYzOXptLTYuNDc1LTEuNzA2aC0uNDVsLS4wMDItLjU5NWMwLS4wMjMtLjAxMS0uMDM0LS4wMzctLjAzNGgtLjYxNWMtLjAyNCAwLS4wMzYuMDEtLjAzNi4wMzN2LjYxNWwtLjMzLjA4YS4wNS4wNSAwIDAgMC0uMDM1LjA0OHYuMzg3YS4wNS4wNSAwIDAgMCAuMDUuMDVoLjMxNXYuOTNjMCAuNjkyLjQ4NC43Ni44MTIuNzZhMS4zNzUgMS4zNzUgMCAwIDAgLjM1Ny0uMDYuMDQ2LjA0NiAwIDAgMCAuMDI4LS4wNDRsLjAwMS0uNDI2YS4wNS4wNSAwIDAgMC0uMDUtLjA1Yy0uMDI2IDAtLjA5NC4wMS0uMTYzLjAxLS4yMjEgMC0uMjk2LS4xMDItLjI5Ni0uMjM2di0uODg0aC40NTFhLjA1LjA1IDAgMCAwIC4wNS0uMDV2LS40ODRhLjA1LjA1IDAgMCAwLS4wNS0uMDV6Ii8+PC9zdmc+"}
+};
+/*LOGOS:FIN*/
+
+/* ===== MOTOR DE RENDERIZADO: no hace falta tocarlo ===== */
+(() => {
+'use strict';
+const A = ARQUITECTURA, $ = s => document.querySelector(s), NS = 'http://www.w3.org/2000/svg';
+const PALETA = ['#5b9df0','#3fb68b','#d79a2b','#a585e8','#e0709a','#3aaebf','#8a9a3c','#d97b4f'];
+const ENT = {'LOCAL':'--local','NUBE':'--nube','HÍBRIDO':'--hibrido'};
+const TIPOS = {principal:'Síncrono o principal', asincrono:'Asíncrono o manual', error:'Error o respaldo'};
+const quieto = matchMedia('(prefers-reduced-motion:reduce)');
+A.rutasError = A.rutasError || []; A.integraciones = A.integraciones || [];
+
+function S(tag, at = {}, padre, texto){
+  const e = document.createElementNS(NS, tag);
+  for (const k in at) e.setAttribute(k, at[k]);
+  if (texto != null) e.textContent = texto;
+  if (padre) padre.appendChild(e);
+  return e;
+}
+function H(tag, at = {}, ...hijos){
+  const e = document.createElement(tag);
+  for (const k in at) k.startsWith('on') ? e.addEventListener(k.slice(2), at[k]) : e.setAttribute(k, at[k]);
+  e.append(...hijos.filter(h => h != null));
+  return e;
+}
+const ctx = document.createElement('canvas').getContext('2d');
+const estiloRaiz = getComputedStyle(document.documentElement);
+const fuente = (peso, px, fam) => `${peso} ${px}px ${estiloRaiz.getPropertyValue(fam)}`;
+const ancho = (t, f) => (ctx.font = f, ctx.measureText(t).width);
+function recortar(t, f, max){
+  t = String(t || '');
+  if (ancho(t, f) <= max) return t;
+  while (t && ancho(t + '…', f) > max) t = t.slice(0, -1);
+  return t.trimEnd() + '…';
+}
+function logoHTML(id, px){
+  const l = LOGOS[id];
+  if (!l) return null;
+  const caja = H('span', {class:'logo', style:`width:${px}px;height:${px}px;background:${l.fondo || '#fff'}`});
+  const lado = Math.round(px * (l.origen === 'fallback' ? 1 : .72));
+  caja.append(H('img', {src:l.src, alt:l.nombre || id, width:lado, height:lado}));
+  return caja;
+}
+
+/* ---------- Distribución por capas y ruteo ortogonal ---------- */
+const NW = 222, NH = 104, CAB = 46, PADX = 12, FILA = 34, PISTA = 15;
+const capas = A.capas.filter(c => A.nodos.some(n => n.capa === c.id));
+capas.forEach((c, i) => { c.i = i; c.color = c.color || PALETA[i % PALETA.length]; });
+const capaDe = Object.fromEntries(capas.map(c => [c.id, c]));
+const N = Object.fromEntries(A.nodos.map(n => [n.id, n]));
+const vecinos = Object.fromEntries(A.nodos.map(n => [n.id, []]));
+A.conexiones.forEach((c, i) => { c.id = c.id || 'c' + i; c.tipo = TIPOS[c.tipo] ? c.tipo : 'principal';
+  vecinos[c.de].push(c.a); vecinos[c.a].push(c.de); });
+const C = Object.fromEntries(A.conexiones.map(c => [c.id, c]));
+
+const cols = capas.map(c => A.nodos.filter(n => n.capa === c.id));
+const filas = Math.max(...cols.map(c => c.length));
+cols.forEach(col => col.forEach((n, i) => { n.col = capaDe[n.capa].i; n.fila = Math.floor((filas - col.length) / 2) + i; }));
+/* Acerca cada nodo a la fila media de sus vecinos, sin repetir fila (programación dinámica) */
+function ordenar(col){
+  const meta = new Map(col.map(n => { const v = vecinos[n.id].filter(x => N[x].col !== n.col).map(x => N[x].fila);
+    return [n, v.length ? v.reduce((a, b) => a + b, 0) / v.length : n.fila]; }));
+  col.sort((a, b) => meta.get(a) - meta.get(b) || a.fila - b.fila);
+  const m = col.length, INF = 1e9, d = [Array(filas + 1).fill(0)], usa = [];
+  for (let i = 1; i <= m; i++){
+    d[i] = Array(filas + 1).fill(INF); usa[i] = [];
+    for (let r = i; r <= filas; r++){
+      const con = d[i-1][r-1] + (meta.get(col[i-1]) - (r - 1)) ** 2;
+      usa[i][r] = con < d[i][r-1];
+      d[i][r] = Math.min(con, d[i][r-1]);
+    }
+  }
+  for (let i = m, r = filas; i > 0; r--) if (usa[i][r]) { col[i-1].fila = r - 1; i--; }
+}
+for (let k = 0; k < 6; k++) (k % 2 ? [...cols].reverse() : cols).forEach(ordenar);
+
+/* Canales: "g" entre columnas (vertical) y "p" entre filas (horizontal) */
+const G = Array.from({length: cols.length + 1}, () => []), P = Array.from({length: filas + 1}, () => []);
+const puertos = {};
+const alPuerto = (n, lado, con, ref) => { const o = {con, ref}; (puertos[n.id + lado] = puertos[n.id + lado] || []).push(o); return o; };
+A.conexiones.forEach(c => {
+  const a = N[c.de], b = N[c.a], r = c.r = {};
+  const atras = b.col < a.col, mismo = a.col === b.col;
+  r.ladoA = atras ? 'I' : 'D'; r.ladoB = atras || mismo ? 'D' : 'I';
+  r.g1 = atras ? a.col : a.col + 1;
+  r.g2 = mismo ? r.g1 : atras ? b.col + 1 : b.col;
+  if (r.g1 !== r.g2){
+    let mejor = 1e9;
+    for (let k = 0; k <= filas; k++){
+      const coste = Math.abs(a.fila + .5 - k) + Math.abs(b.fila + .5 - k) + P[k].length * .25;
+      if (coste < mejor) { mejor = coste; r.p = k; }
+    }
+    P[r.p].push({con:c, a:Math.min(r.g1, r.g2), b:Math.max(r.g1, r.g2)});
+  }
+  r.pa = alPuerto(a, r.ladoA, c, r.p != null ? r.p - .5 : b.fila);
+  r.pb = alPuerto(b, r.ladoB, c, r.p != null ? r.p - .5 : a.fila);
+});
+function pistas(segs){
+  const libres = [];
+  segs.forEach(s => {
+    let t = libres.findIndex(l => l.every(o => s.b < o.a || s.a > o.b));
+    if (t < 0) { t = libres.length; libres.push([]); }
+    libres[t].push(s); s.pista = t;
+  });
+  return libres.length;
+}
+let y = CAB + 14;
+const yCanal = [], yFila = [];
+P.forEach((segs, k) => {
+  segs.sort((s, t) => (t.b - t.a) - (s.b - s.a));
+  const n = pistas(segs), alto = Math.max(FILA, n * PISTA + 22);
+  segs.forEach(s => s.con.r.yp = y + alto / 2 + (s.pista - (n - 1) / 2) * PISTA);
+  y += alto;
+  if (k < filas) { yFila[k] = y; y += NH; }
+});
+const ALTO = y + 10;
+Object.entries(puertos).forEach(([, l]) => {
+  l.sort((p, q) => p.ref - q.ref);
+  l.forEach((p, i) => p.frac = (i + 1) / (l.length + 1));
+});
+A.conexiones.forEach(c => { const r = c.r;
+  r.ya = yFila[N[c.de].fila] + NH * r.pa.frac; r.yb = yFila[N[c.a].fila] + NH * r.pb.frac;
+  if (r.p == null && N[c.de].fila === N[c.a].fila && N[c.de].col !== N[c.a].col) r.yb = r.ya;
+});
+/* Separa los puertos que coinciden a ambos lados de un mismo canal, para que dos líneas no se vean como una */
+G.forEach((_, g) => {
+  const usados = [];
+  const l = A.conexiones.flatMap(c => [c.r.g1 === g && [c, 'ya', N[c.de]], c.r.g2 === g && [c, 'yb', N[c.a]]].filter(Boolean));
+  l.sort((p, q) => (q[0].r.ya === q[0].r.yb) - (p[0].r.ya === p[0].r.yb));
+  l.forEach(([c, k, n]) => {
+    const y0 = c.r[k], libre = v => v > yFila[n.fila] + 7 && v < yFila[n.fila] + NH - 7 && usados.every(u => u.c === c && c.r.ya === c.r.yb || Math.abs(u.y - v) >= 7);
+    if (c.r.ya === c.r.yb && usados.some(u => u.c === c)) return;
+    let v = y0;
+    for (let d = 0; d <= NH && !libre(v); d++) v = y0 + (d % 2 ? 1 : -1) * Math.ceil(d / 2);
+    if (!libre(v)) v = y0;
+    if (c.r.ya === c.r.yb && c.r.p == null) c.r.ya = c.r.yb = v; else c.r[k] = v;
+    usados.push({c, y:v});
+  });
+});
+A.conexiones.forEach(c => { const r = c.r;
+  const seg = (g, y1, y2, haciaDer) => { const s = {con:c, a:Math.min(y1, y2) - 8, b:Math.max(y1, y2) + 8, y1, y2, haciaDer}; G[g].push(s); return s; };
+  if (r.p == null) r.s1 = r.s2 = seg(r.g1, r.ya, r.yb, r.ladoA === 'D');
+  else { r.s1 = seg(r.g1, r.ya, r.yp, r.ladoA === 'D'); r.s2 = seg(r.g2, r.yp, r.yb, r.ladoA === 'D'); }
+});
+/* Orden de pistas: quien baja y sale más abajo gira antes; quien sube y sale más arriba gira antes */
+let x = 14;
+const xCol = [];
+G.forEach((segs, g) => {
+  const rectos = segs.filter(s => Math.abs(s.y1 - s.y2) < 1), giros = segs.filter(s => Math.abs(s.y1 - s.y2) >= 1);
+  const clave = s => (s.y2 > s.y1 ? -s.y1 : s.y1) * (s.haciaDer ? 1 : -1);
+  giros.sort((s, t) => clave(s) - clave(t));
+  const n = pistas(giros), borde = g === 0 || g === G.length - 1;
+  const w = segs.length ? Math.max(borde ? 60 : 112, 74 + n * PISTA) : borde ? 0 : 40;
+  giros.forEach(s => s.x = x + w / 2 + (s.pista - (n - 1) / 2) * PISTA);
+  rectos.forEach(s => s.x = x + w / 2);
+  x += w;
+  if (g < cols.length) { x += PADX; xCol[g] = x; x += NW + PADX; }
+});
+const ANCHO = x + 14;
+A.nodos.forEach(n => { n.x = xCol[n.col]; n.y = yFila[n.fila]; });
+A.conexiones.forEach(c => { const r = c.r, a = N[c.de], b = N[c.a];
+  const xa = r.ladoA === 'D' ? a.x + NW : a.x, xb = r.ladoB === 'D' ? b.x + NW : b.x;
+  const p = [[xa, r.ya], [r.s1.x, r.ya]];
+  if (r.p != null) p.push([r.s1.x, r.yp], [r.s2.x, r.yp]);
+  p.push([r.s2.x, r.yb], [xb, r.yb]);
+  c.pts = p.filter((q, i) => !i || Math.hypot(q[0] - p[i-1][0], q[1] - p[i-1][1]) > .5);
+});
+function trazo(p){
+  let d = `M${p[0]}`;
+  for (let i = 1; i < p.length - 1; i++){
+    const [q, v, s] = [p[i-1], p[i], p[i+1]], l1 = Math.hypot(v[0]-q[0], v[1]-q[1]), l2 = Math.hypot(s[0]-v[0], s[1]-v[1]);
+    const r = Math.min(10, l1 / 2, l2 / 2);
+    d += `L${v[0]-(v[0]-q[0])/l1*r},${v[1]-(v[1]-q[1])/l1*r}Q${v} ${v[0]+(s[0]-v[0])/l2*r},${v[1]+(s[1]-v[1])/l2*r}`;
+  }
+  return d + `L${p[p.length-1]}`;
+}
+
+/* ---------- Dibujo ---------- */
+const lienzo = $('#lienzo');
+const defs = S('defs', {}, lienzo);
+const patron = S('pattern', {id:'grilla', width:22, height:22, patternUnits:'userSpaceOnUse'}, defs);
+S('circle', {cx:2, cy:2, r:1.1, class:'punto'}, patron);
+[...Object.keys(TIPOS), 'activa'].forEach(t => {
+  const m = S('marker', {id:'punta-' + t, viewBox:'0 0 10 10', refX:9, refY:5, markerWidth:9, markerHeight:9, markerUnits:'userSpaceOnUse', orient:'auto'}, defs);
+  S('path', {d:'M0 .8L10 5L0 9.2L2.4 5z', class:'punta-' + t}, m);
+});
+const mundo = S('g', {id:'mundo'}, lienzo);
+S('rect', {x:-4000, y:-4000, width:ANCHO + 8000, height:ALTO + 8000, class:'fondo-lienzo'}, mundo);
+S('rect', {x:-4000, y:-4000, width:ANCHO + 8000, height:ALTO + 8000, fill:'url(#grilla)'}, mundo);
+capas.forEach((c, i) => {
+  const g = S('g', {class:'carril', style:`--c:${c.color}`}, mundo), w = NW + PADX * 2, x0 = xCol[i] - PADX;
+  S('rect', {x:x0, y:0, width:w, height:ALTO, rx:8}, g);
+  S('rect', {x:x0 + PADX, y:12, width:4, height:20, rx:2, class:'tapa'}, g);
+  const t = S('text', {x:x0 + PADX + 12, y:27}, g, recortar(c.nombre, fuente(600, 14, '--sans'), NW - 14));
+  S('title', {}, t, c.nombre + (c.descripcion ? ': ' + c.descripcion : ''));
+});
+const gCon = S('g', {}, mundo), gNodos = S('g', {}, mundo), gPil = S('g', {}, mundo);
+
+const puestas = [];
+const choca = (a, b, m) => a.x < b.x + b.w + m && b.x < a.x + a.w + m && a.y < b.y + b.h + m && b.y < a.y + a.h + m;
+A.conexiones.forEach(c => {
+  c.el = S('g', {class:'con ' + c.tipo, 'data-id':c.id}, gCon);
+  const d = trazo(c.pts);
+  S('path', {d, class:'halo'}, c.el);
+  c.traza = S('path', {d, class:'traza', 'marker-end':`url(#punta-${c.tipo})`}, c.el);
+  c.d = d; c.largo = c.traza.getTotalLength();
+  S('title', {}, c.el, `${N[c.de].nombre} → ${N[c.a].nombre}: ${c.descripcion || c.etiqueta}`);
+});
+[...A.conexiones].sort((a, b) => a.largo - b.largo).forEach(c => {
+  const w = ancho(c.etiqueta, fuente(600, 11, '--sans')) + 16, h = 20;
+  let mejor = null;
+  for (let k = 0; k <= 40; k++){
+    const f = .5 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) / 44, p = c.traza.getPointAtLength(c.largo * f);
+    const r = {x:p.x - w / 2, y:p.y - h / 2, w, h};
+    let coste = Math.abs(f - .5) * 40;
+    puestas.forEach(q => { if (choca(r, q, 3)) coste += 1000; });
+    A.nodos.forEach(n => { if (choca(r, {x:n.x, y:n.y, w:NW, h:NH}, 5)) coste += 3000; });
+    A.conexiones.forEach(o => { if (o !== c) for (let i = 1; i < o.pts.length; i++){
+      const [u, v] = [o.pts[i-1], o.pts[i]];
+      if (choca(r, {x:Math.min(u[0], v[0]), y:Math.min(u[1], v[1]), w:Math.abs(u[0]-v[0]), h:Math.abs(u[1]-v[1])}, 1)) coste += 60;
+    }});
+    if (!mejor || coste < mejor.coste) mejor = {coste, r, p};
+  }
+  puestas.push(mejor.r);
+  c.pil = S('g', {class:'pildora ' + c.tipo}, gPil);
+  S('rect', {x:mejor.r.x, y:mejor.r.y, width:w, height:h, rx:10}, c.pil);
+  S('text', {x:mejor.p.x, y:mejor.p.y + 4}, c.pil, c.etiqueta);
+  S('title', {}, c.pil, c.descripcion || c.etiqueta);
+});
+A.nodos.forEach(n => {
+  const capa = capaDe[n.capa], l = LOGOS[n.logo];
+  const g = n.el = S('g', {class:'nodo', transform:`translate(${n.x},${n.y})`, tabindex:0, role:'button', 'aria-label':`${n.nombre}, ${n.entorno}`, style:`--c:${capa.color};--e:var(${ENT[n.entorno] || '--local'})`}, gNodos);
+  S('title', {}, g, `${n.nombre}\n${n.subtitulo || ''}\n${n.rol || ''}`);
+  S('rect', {width:NW, height:NH, rx:8, class:'caja'}, g);
+  S('rect', {x:12, y:0, width:36, height:3, class:'franja'}, g);
+  if (l){
+    S('rect', {x:12, y:14, width:40, height:40, rx:8, fill:l.fondo || '#ffffff', stroke:'#8899aa', 'stroke-opacity':.35}, g);
+    const p = l.origen === 'fallback' ? 0 : 6;
+    S('image', {x:12 + p, y:14 + p, width:40 - 2 * p, height:40 - 2 * p, href:l.src, preserveAspectRatio:'xMidYMid meet'}, g);
+  }
+  S('text', {x:62, y:32, class:'nombre'}, g, recortar(n.nombre, fuente(600, 15, '--sans'), NW - 72));
+  S('text', {x:62, y:50, class:'sub'}, g, recortar(n.subtitulo, fuente(400, 11.5, '--mono'), NW - 72));
+  const we = ancho(n.entorno, fuente(600, 10.5, '--sans')) + 14, e = S('g', {class:'ent'}, g);
+  S('rect', {x:12, y:70, width:we, height:19, rx:4}, e);
+  S('text', {x:19, y:83.5}, e, n.entorno);
+  S('text', {x:12 + we + 9, y:84, class:'rol'}, g, recortar(n.rol, fuente(400, 12, '--sans'), NW - we - 33));
+  g.addEventListener('click', () => { if (!movido) elegir(n.id); });
+  g.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); elegir(n.id); } });
+});
+
+/* ---------- Estado y pintado ---------- */
+const E = {ruta:'principal', capas:new Set(capas.map(c => c.id)), ent:new Set(Object.keys(ENT)), q:'', paso:-1, sel:null, vel:1, play:false};
+const nodosError = new Set(A.rutasError.flatMap(r => r.nodos || []));
+A.conexiones.filter(c => c.tipo === 'error').forEach(c => { nodosError.add(c.de); nodosError.add(c.a); });
+const conError = new Set(A.rutasError.flatMap(r => r.conexiones || []));
+const soloError = new Set(A.nodos.filter(n => vecinos[n.id].length && A.conexiones.every(c => (c.de !== n.id && c.a !== n.id) || c.tipo === 'error')).map(n => n.id));
+const norma = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+A.nodos.forEach(n => n.texto = norma([n.nombre, n.subtitulo, n.rol, n.detalle && n.detalle.archivo, ...((n.detalle && n.detalle.comandos) || [])].join(' ')));
+const lista = () => [
+  ...(E.ruta !== 'error' ? A.pasos : []),
+  ...(E.ruta !== 'principal' ? A.rutasError.map(r => ({...r, esError:true})) : [])];
+
+function pintar(){
+  const paso = lista()[E.paso], q = norma(E.q.trim());
+  const nPaso = paso && new Set(paso.nodos || []), cPaso = paso && new Set(paso.conexiones || []);
+  if (paso) cPaso.forEach(id => { nPaso.add(C[id].de); nPaso.add(C[id].a); });
+  const vis = {};
+  A.nodos.forEach(n => {
+    let ok = E.capas.has(n.capa) && E.ent.has(n.entorno) && (!q || n.texto.includes(q));
+    if (E.ruta === 'principal' && soloError.has(n.id)) ok = false;
+    if (E.ruta === 'error' && !nodosError.has(n.id)) ok = false;
+    vis[n.id] = ok;
+    if (paso && !nPaso.has(n.id)) ok = false;
+    n.el.classList.toggle('tenue', !ok);
+    n.el.classList.toggle('activo', !!paso && nPaso.has(n.id));
+    n.el.classList.toggle('elegido', E.sel === n.id);
+  });
+  A.conexiones.forEach(c => {
+    const enPaso = !!paso && cPaso.has(c.id);
+    const fuera = !enPaso && (E.ruta === 'principal' ? c.tipo === 'error' : E.ruta === 'error' ? c.tipo !== 'error' && !conError.has(c.id) : false);
+    const ok = enPaso || (!paso && vis[c.de] && vis[c.a]);
+    [c.el, c.pil].forEach(e => { e.classList.toggle('oculto', fuera); e.classList.toggle('tenue', !ok); e.classList.toggle('activo', enPaso); });
+    c.traza.setAttribute('marker-end', `url(#punta-${enPaso && c.tipo === 'principal' ? 'activa' : c.tipo})`);
+    pulso(c, !fuera && ok, enPaso);
+  });
+  const L = lista();
+  $('#paso-texto').replaceChildren(...(paso
+    ? [H('b', {}, `${E.paso + 1} de ${L.length}. ${paso.titulo}`), H('span', {}, [paso.descripcion, paso.disparador && 'Se activa cuando: ' + paso.disparador, paso.recuperacion && 'Recuperación: ' + paso.recuperacion].filter(Boolean).join(' '))]
+    : [H('b', {}, L.length ? `Recorrido de ${L.length} pasos` : 'Sin pasos en esta ruta'), H('span', {}, 'Pulsa Play para recorrer el flujo, o haz clic en un nodo para ver su detalle.')]));
+  $('#avance').replaceChildren(...L.map((p, i) => H('button', {class:(i <= E.paso ? 'hecho ' : '') + (p.esError ? 'err' : ''), title:p.titulo, 'aria-label':`Ir al paso ${i + 1}: ${p.titulo}`, onclick:() => irA(i)})));
+  $('#play').textContent = E.play ? 'Pausa' : 'Play';
+  $('#anterior').disabled = E.paso <= 0; $('#siguiente').disabled = E.paso >= L.length - 1;
+  document.querySelectorAll('#rutas button').forEach(b => b.setAttribute('aria-pressed', b.dataset.ruta === E.ruta));
+}
+function pulso(c, activo, fuerte){
+  const clave = activo && !quieto.matches ? `${fuerte}-${E.vel}` : '';
+  if (c.pulso === clave) return;
+  c.pulso = clave;
+  c.el.querySelectorAll('.pulso').forEach(p => p.remove());
+  if (!clave) return;
+  const n = fuerte ? 3 : 1, dur = Math.max(1.6, c.largo / 130) / E.vel;
+  for (let i = 0; i < n; i++){
+    const p = S('circle', {r:fuerte ? 4.5 : 3, class:'pulso'}, c.el);
+    S('animateMotion', {dur:dur + 's', begin:-(dur * i / n + (fuerte ? 0 : (c.largo % 7) / 7 * dur)) + 's', repeatCount:'indefinite', path:c.d}, p);
+  }
+}
+quieto.addEventListener('change', pintar);
+
+/* ---------- Recorrido ---------- */
+let reloj;
+function programar(){
+  clearTimeout(reloj);
+  if (!E.play) return;
+  const p = lista()[E.paso];
+  reloj = setTimeout(() => { if (E.paso < lista().length - 1) irA(E.paso + 1); else { E.play = false; pintar(); } },
+    (2200 + String(p ? p.descripcion : '').length * 28) / E.vel);
+}
+function irA(i){ E.paso = Math.max(-1, Math.min(i, lista().length - 1)); pintar(); programar(); }
+$('#play').onclick = () => { if (!lista().length) return; E.play = !E.play; if (E.play && (E.paso < 0 || E.paso >= lista().length - 1)) E.paso = 0; pintar(); programar(); };
+$('#siguiente').onclick = () => { E.play = false; irA(E.paso + 1); };
+$('#anterior').onclick = () => { E.play = false; irA(E.paso - 1); };
+$('#reiniciar').onclick = () => { E.play = false; irA(-1); };
+$('#velocidad').onchange = e => { E.vel = +e.target.value; pintar(); programar(); };
+$('#rutas').onclick = e => { const r = e.target.dataset.ruta; if (r) { E.ruta = r; E.play = false; irA(-1); } };
+
+/* ---------- Filtros y búsqueda ---------- */
+function chip(padre, conjunto, id, nombre, color){
+  $(padre).append(H('button', {class:'chip', style:`--c:${color}`, 'aria-pressed':'true', onclick:e => {
+    conjunto.has(id) ? conjunto.delete(id) : conjunto.add(id);
+    e.currentTarget.setAttribute('aria-pressed', conjunto.has(id)); pintar();
+  }}, H('i'), nombre));
+}
+Object.keys(ENT).filter(k => A.nodos.some(n => n.entorno === k)).forEach(k => chip('#f-entorno', E.ent, k, k[0] + k.slice(1).toLowerCase(), `var(${ENT[k]})`));
+capas.forEach(c => chip('#f-capas', E.capas, c.id, c.nombre, c.color));
+$('#buscar').oninput = e => { E.q = e.target.value; pintar(); };
+$('#buscar').onkeydown = e => { if (e.key === 'Enter') { const n = A.nodos.find(n => n.texto.includes(norma(E.q.trim()))); if (E.q.trim() && n) elegir(n.id, true); } };
+
+/* ---------- Panel lateral ---------- */
+function elegir(id, centrar){
+  E.sel = id; pintar();
+  const p = $('#panel');
+  if (!id) { p.hidden = true; return; }
+  const n = N[id], d = n.detalle || {};
+  const texto = (t, v) => v ? [H('h3', {}, t), H('p', {}, v)] : [];
+  const items = (t, v) => v && v.length ? [H('h3', {}, t), H('ul', {}, ...v.map(s => H('li', {}, s)))] : [];
+  const dep = (c, otro, dir) => H('button', {class:'dep', onclick:() => elegir(otro, true)}, logoHTML(N[otro].logo, 26), H('span', {}, N[otro].nombre, H('br'), H('small', {}, `${dir}, ${c.etiqueta}${c.tipo === 'error' ? ' (respaldo)' : ''}`)));
+  const deps = A.conexiones.flatMap(c => c.de === id ? [dep(c, c.a, 'Envía a')] : c.a === id ? [dep(c, c.de, 'Recibe de')] : []);
+  const l = LOGOS[n.logo];
+  p.replaceChildren(
+    H('div', {class:'cab'}, logoHTML(n.logo, 48), H('div', {}, H('h2', {}, n.nombre), H('p', {}, `${capaDe[n.capa].nombre}, ${n.entorno.toLowerCase()}`, l && l.origen === 'fallback' ? H('span', {class:'fb'}, 'fallback') : null)),
+      H('button', {'aria-label':'Cerrar detalle', onclick:() => elegir(null)}, 'Cerrar')),
+    ...(d.archivo ? [H('h3', {}, 'Archivo'), H('code', {}, d.archivo)] : []),
+    ...texto('Propósito', d.proposito), ...texto('Estado o rol', n.rol),
+    ...items('Entradas', d.entradas), ...items('Salidas', d.salidas),
+    ...(d.comandos && d.comandos.length ? [H('h3', {}, 'Comandos y flags'), ...d.comandos.map(c => H('pre', {}, c))] : []),
+    ...texto('Protocolo', d.protocolo), ...texto('Autenticación', d.autenticacion),
+    ...items('Validaciones de seguridad', d.validaciones), ...items('Si falla', d.fallos),
+    ...(deps.length ? [H('h3', {}, 'Dependencias conectadas'), ...deps] : []));
+  p.hidden = false; p.scrollTop = 0;
+  if (centrar) { const r = lienzo.getBoundingClientRect(), libre = Math.max(r.width - p.offsetWidth, r.width * .4);
+    V.k = Math.max(V.k, .8); V.x = libre / 2 - (n.x + NW / 2) * V.k; V.y = r.height / 2 - (n.y + NH / 2) * V.k; mover(); }
+}
+
+/* ---------- Zoom y paneo ---------- */
+const V = {x:0, y:0, k:1};
+let movido = false, tocado = false;
+const mover = () => mundo.setAttribute('transform', `translate(${V.x},${V.y}) scale(${V.k})`);
+function ajustar(){
+  const r = lienzo.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  V.k = Math.min((r.width - 28) / ANCHO, (r.height - 28) / ALTO, 1.4);
+  V.x = (r.width - ANCHO * V.k) / 2; V.y = (r.height - ALTO * V.k) / 2; tocado = false; mover();
+}
+function zoom(f, cx, cy){ const k = Math.max(.15, Math.min(4, V.k * f)); V.x = cx - (cx - V.x) * k / V.k; V.y = cy - (cy - V.y) * k / V.k; V.k = k; tocado = true; mover(); }
+const alCentro = f => { const r = lienzo.getBoundingClientRect(); zoom(f, r.width / 2, r.height / 2); };
+lienzo.addEventListener('wheel', e => { e.preventDefault(); const r = lienzo.getBoundingClientRect(); zoom(Math.exp(-e.deltaY * (e.deltaMode ? .04 : .0014)), e.clientX - r.left, e.clientY - r.top); }, {passive:false});
+const dedos = new Map();
+lienzo.addEventListener('pointerdown', e => { dedos.set(e.pointerId, [e.clientX, e.clientY]); if (dedos.size === 1) movido = false; });
+addEventListener('pointermove', e => {
+  const a = dedos.get(e.pointerId); if (!a) return;
+  const b = [e.clientX, e.clientY];
+  if (dedos.size === 2){
+    const o = [...dedos].find(([id]) => id !== e.pointerId)[1], r = lienzo.getBoundingClientRect(), dist = p => Math.hypot(p[0] - o[0], p[1] - o[1]);
+    zoom(dist(b) / Math.max(1, dist(a)), (b[0] + o[0]) / 2 - r.left, (b[1] + o[1]) / 2 - r.top); movido = true;
+  } else {
+    if (!movido && Math.hypot(b[0] - a[0], b[1] - a[1]) < 4) return;
+    movido = tocado = true; lienzo.classList.add('arrastrando'); V.x += b[0] - a[0]; V.y += b[1] - a[1]; mover();
+  }
+  dedos.set(e.pointerId, b);
+});
+['pointerup', 'pointercancel'].forEach(t => addEventListener(t, e => { dedos.delete(e.pointerId); lienzo.classList.remove('arrastrando'); }));
+$('#mas').onclick = () => alCentro(1.25); $('#menos').onclick = () => alCentro(.8); $('#ajustar').onclick = ajustar;
+new ResizeObserver(() => { if (!tocado) ajustar(); }).observe(lienzo);
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') elegir(null);
+  if (/INPUT|SELECT|BUTTON/.test(document.activeElement.tagName)) return;
+  if (e.key === 'ArrowRight') $('#siguiente').click(); if (e.key === 'ArrowLeft') $('#anterior').click();
+});
+
+/* ---------- Tema, exportación e impresión ---------- */
+function tema(t){ document.documentElement.dataset.tema = t; $('#tema').textContent = t === 'oscuro' ? 'Modo claro' : 'Modo oscuro'; try { localStorage.setItem('arq-tema', t); } catch {} }
+$('#tema').onclick = () => tema(document.documentElement.dataset.tema === 'oscuro' ? 'claro' : 'oscuro');
+let guardado; try { guardado = localStorage.getItem('arq-tema'); } catch {}
+tema(guardado === 'claro' ? 'claro' : 'oscuro');
+function svgLimpio(){
+  const c = lienzo.cloneNode(true), cs = getComputedStyle(document.documentElement);
+  const vars = ['--fondo','--punto','--sup','--sup2','--borde','--borde2','--texto','--texto2','--acento','--linea','--asinc','--error','--local','--nube','--hibrido','--sans','--mono'];
+  c.setAttribute('viewBox', `0 0 ${ANCHO} ${ALTO}`); c.setAttribute('width', ANCHO); c.setAttribute('height', ALTO); c.removeAttribute('id');
+  c.querySelector('#mundo').removeAttribute('transform');
+  c.querySelectorAll('.pulso,.oculto').forEach(e => e.remove());
+  c.querySelectorAll('[tabindex]').forEach(e => e.removeAttribute('tabindex'));
+  const st = S('style', {}, null, `svg{${vars.map(v => `${v}:${cs.getPropertyValue(v).trim()}`).join(';')}}\n${$('#css-diagrama').textContent}`);
+  c.prepend(st);
+  return '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(c);
+}
+$('#svg').onclick = () => {
+  const u = URL.createObjectURL(new Blob([svgLimpio()], {type:'image/svg+xml'}));
+  H('a', {href:u, download:'arquitectura.svg'}).click(); setTimeout(() => URL.revokeObjectURL(u), 2000);
+};
+$('#imprimir').onclick = () => print();
+let antes;
+addEventListener('beforeprint', () => { antes = {...V, tocado}; const k = Math.min(1480 / ANCHO, 740 / ALTO); V.k = k; V.x = 8; V.y = 8; mover(); });
+addEventListener('afterprint', () => { Object.assign(V, {x:antes.x, y:antes.y, k:antes.k}); tocado = antes.tocado; mover(); });
+
+/* ---------- Encabezado y leyenda ---------- */
+$('#titulo').textContent = A.proyecto.nombre;
+$('#descripcion').textContent = A.proyecto.descripcion + (A.proyecto.actualizado ? ` Actualizado: ${A.proyecto.actualizado}.` : '');
+const cuenta = k => A.nodos.filter(n => n.entorno === k).length, pct = k => Math.round(cuenta(k) / A.nodos.length * 100);
+const kpi = (n, v) => H('div', {}, H('dt', {}, n), H('dd', {}, String(v)));
+$('#kpis').append(kpi('Capas', capas.length), kpi('Nodos', A.nodos.length), kpi('Integraciones', A.integraciones.length),
+  kpi('Pasos automáticos', `${A.pasos.filter(p => p.automatico).length} de ${A.pasos.length}`),
+  H('div', {class:'prop'}, H('dt', {}, `Local ${pct('LOCAL')}%, nube ${pct('NUBE')}%` + (cuenta('HÍBRIDO') ? `, híbrido ${pct('HÍBRIDO')}%` : '')),
+    H('dd', {class:'barra-prop'}, ...Object.keys(ENT).filter(cuenta).map(k => H('i', {style:`flex:${cuenta(k)};background:var(${ENT[k]})`})))));
+Object.entries(TIPOS).forEach(([t, n]) => {
+  const s = S('svg', {width:34, height:8, class:'con ' + t}); S('path', {d:'M0 4H34', class:'traza'}, s);
+  $('#lineas').append(H('span', {}, s, n));
+});
+A.integraciones.forEach(i => $('#plataformas').append(H('button', {class:'plat', onclick:() => i.nodo && elegir(i.nodo, true)}, logoHTML(i.logo, 32),
+  H('span', {}, H('b', {}, i.nombre, LOGOS[i.logo] && LOGOS[i.logo].origen === 'fallback' ? H('span', {class:'fb'}, 'fallback') : null), H('small', {}, [i.rol, i.protocolo].filter(Boolean).join(', '))))));
+pintar(); ajustar();
+})();
+</script>
+</body>
+</html>
